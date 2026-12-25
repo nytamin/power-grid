@@ -179,3 +179,20 @@ Each event dynamically modifies **per-zone consumption (`SE1–SE4` MW)**, **gen
 - **Dilemmas:** *Gävlebocken Burning Under the 400 kV Line*, *Melodifestivalen Carola Wind-Machine Stuck at Max RPM*, *4,200 Sportlov EVs Stranded in a Malung Blizzard Queue*, and *Sweden–Denmark Penalty Shootout TV-Pickup*.
 - **Projects:** *"Arne Weise-AI: SVT Tablå-Kopplad Lastprediktor"* (cushions national cultural demand spikes by 35%) and *"Glykol- & Helikopteravisning för Nedisade Vindkraftsblad"* (prevents freezing-rain wind icing losses).
 - **Applicants:** *Sälens Mega-Snökanon & Uppvärmda Afterski-Pooler* (`490 MW`) and *Gävlebockens AI-Laserförsvar mot Pyromaner* (`290 MW`).
+
+
+---
+
+## 7. Iteration 5 — 16:9 Single-Screen Cockpit Redesign
+
+Browser inspection at `1440×810` and `1280×720` revealed the stacked multi-panel layout reached `2,036 px` tall (~2.5× viewport height), leaving vertical void above the Sweden SVG map and pushing the map and news wire below the fold.
+
+### Key UX & Layout Changes
+1. **True `100vh` Zero-Scroll 16:9 Cockpit (`lg:h-screen lg:overflow-hidden`):**
+   - Consolidated the 4 separate top full-width bars into a `41 px` command header + a `100 px` unified telemetry deck combining `50.00 Hz`, the National Power Equation (`Σ Production`, `Σ Demand`, `Σ TSO Net`, `Σ Reserves`, `Net Drift`), all 5 Macro KPIs (`Vault`, `Public`, `TSO`, `EU Fury`, `Hydro`), and the clickable `SE1–SE4` Culprit Zone diagnostic strip.
+2. **Tabbed Left Operator Console (`Generation | Reserves | Policy & PR`):**
+   - Replaced 4 vertically stacked left cards (`1,386 px`) with 3 focused tabs plus an always-visible 1-line Quick Reserve & instant `mFRR` strip so primary hydro/wind/nuclear/Karlshamnsverket controls fit completely above the fold.
+3. **Full-Height Sweden Map + Integrated Weather & Event Radar:**
+   - Moved active weather, active/upcoming national events, and a compact `⚡ Drill Event` dropdown directly into the top of the center map card, and scaled the Sweden + 6-TSO SVG map dynamically (`h-full max-h-full w-auto`) to eliminate the vertical void.
+4. **Pinned Bottom Breaking News Bar + Expandable Drawer & Quick-Guide Modal:**
+   - Replaced the buried bottom news grid and manual tab with an always-visible `32 px` bottom breaking-news ticker (with an upward `News Log` history drawer) and a header `How to Play / Manual` modal.

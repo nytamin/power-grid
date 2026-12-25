@@ -1,27 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Coins,
-  Droplets,
+  ChevronUp,
   FastForward,
   Globe,
-  Handshake,
+  HelpCircle,
   Newspaper,
   Pause,
   Play,
   RotateCcw,
-  Scale,
-  Users,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
 import { sound } from './audio';
 import { DilemmaModal } from './components/DilemmaModal';
 import { DispatchPanel } from './components/DispatchPanel';
 import { FrequencyGauge } from './components/FrequencyGauge';
-import { NationalEventRadar } from './components/NationalEventRadar';
 import { ProjectsAndQueuePanel } from './components/ProjectsAndQueuePanel';
-import { ReservesPanel } from './components/ReservesPanel';
 import { SwedenMap } from './components/SwedenMap';
 import { CHAPTERS, NATIONAL_EVENTS } from './data/gameData';
 import {
@@ -48,13 +44,14 @@ export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>('en');
   const [muted, setMuted] = useState<boolean>(false);
   const [selectedZone, setSelectedZone] = useState<ZoneId>('SE3');
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const [logOpen, setLogOpen] = useState<boolean>(false);
   const [state, setState] = useState<GameState>(() => createInitialGameState());
 
-  // Calmer, much more readable simulation loop:
-  // 0.5x = 4200ms, 1x = 2500ms, 2x = 1250ms
   useEffect(() => {
     if (
       state.speed === 0 ||
+      guideOpen ||
       state.activeDilemma ||
       (state.outcome !== 'playing' && state.outcome !== 'endless')
     ) {
@@ -72,7 +69,7 @@ export const App: React.FC = () => {
     }, intervalMs);
 
     return () => window.clearInterval(id);
-  }, [state.speed, state.activeDilemma, state.outcome]);
+  }, [state.speed, guideOpen, state.activeDilemma, state.outcome]);
 
   const chapter = getChapterForTick(state.tick);
   const campaignPct = Math.min(
@@ -85,7 +82,6 @@ export const App: React.FC = () => {
     setMuted(!muted);
   };
 
-  // Helper that updates instant metrics AND gently nudges frequency right away when operator pulls a lever
   const applyOperatorChange = (updater: (prev: GameState) => GameState) => {
     setState((prev) => {
       const mid = recomputeInstantGridMetrics(updater(prev));
@@ -94,7 +90,6 @@ export const App: React.FC = () => {
         mid.reserves,
         mid.inertiaScore
       );
-      // Immediate partial frequency response so controls feel tactile even between slow ticks!
       const instantFreq = Number((mid.frequencyHz + (eq - mid.frequencyHz) * 0.35).toFixed(3));
       return recomputeInstantGridMetrics({ ...mid, frequencyHz: instantFreq });
     });
@@ -342,10 +337,10 @@ export const App: React.FC = () => {
         'ÖSTERSJÖKABLARNA',
         {
           en: nextThrot
-            ? '"UNEXPECTED TECHNICAL MAINTENANCE" declared on southern HVDC exports! Berlin & ACER are furious (use TSO Coop Mothandel/EPC for legal relief)!'
+            ? '"UNEXPECTED TECHNICAL MAINTENANCE" declared on southern HVDC exports! Berlin & ACER are furious!'
             : 'Southern HVDC export cables restored to normal market capacity.',
           sv: nextThrot
-            ? '"OFÖRUTSETT TEKNISKT UNDERHÅLL" på kontinentalkablarna! Berlin & EU rasar (använd Grann-TSO Mothandel/Nödeffekt för laglig hjälp)!'
+            ? '"OFÖRUTSETT TEKNISKT UNDERHÅLL" på kontinentalkablarna! Berlin & EU rasar!'
             : 'Kontinentalkablarna öppnade till full marknadskapacitet igen.',
         },
         nextThrot ? 'warn' : 'info'
@@ -367,7 +362,7 @@ export const App: React.FC = () => {
             ? 'PUNITIVE PEAK TARIFF SURGE: Villa owners panic-unplug EVs and saunas (-14% residential load)!'
             : 'Peak power tariff eased back to normal levels.',
           sv: nextK
-            ? 'CHOCKHÖJD EFFEKAVGIFT PÅ KVARTSPRIS: Villaägarna kastar sig ut och stänger av bastun (-14% hushållslast)!'
+            ? 'CHOCKHÖJD EFFEKTAVGIFT PÅ KVARTSPRIS: Villaägarna kastar sig ut och stänger av bastun (-14% hushållslast)!'
             : 'Effektavgifterna återställda till normal nivå.',
         },
         nextK ? 'warn' : 'info'
@@ -385,8 +380,8 @@ export const App: React.FC = () => {
         prev.tick,
         'FÖRSÄKRINGSKASSAN',
         {
-          en: 'ELSTÖD DISPATCHED: 10 billion SEK paid out to households (recipient list classified for 20 years!). +16% Approval!',
-          sv: 'ELSTÖD UTBETALT: 10 flaskhalsmiljarder utdelade (mottagarlistan hemligstämplad i 20 år!). +16% Tålamod!',
+          en: 'ELSTÖD DISPATCHED: 10 billion SEK paid out to households (classified for 20 years!). +16% Approval!',
+          sv: 'ELSTÖD UTBETALT: 10 flaskhalsmiljarder utdelade (hemligstämplat i 20 år!). +16% Tålamod!',
         },
         'good'
       );
@@ -424,7 +419,10 @@ export const App: React.FC = () => {
         ...prev,
         woolSavingsTicks: 12,
         spinCooldownTicks: 10,
-        publicApproval: Math.max(0, Math.min(100, Number((prev.publicApproval + deltaApproval).toFixed(1)))),
+        publicApproval: Math.max(
+          0,
+          Math.min(100, Number((prev.publicApproval + deltaApproval).toFixed(1)))
+        ),
         news,
       };
     });
@@ -440,7 +438,7 @@ export const App: React.FC = () => {
           sv: 'TV-SPIN I TOPPKLASS: Ministern skyller på "Putinpriser", "tysk Dunkelflaute" och "Barsebäck 2005" i ett enda andetag (+5% Tålamod, 0 MW ny el).',
         },
         {
-          en: 'OPPOSITION COUNTER-SPIN: Party leaders blame "The Red-Green Mess" vs "Market Failure" while standing next to a falukorv (+5% Approval).',
+          en: 'OPPOSITION COUNTER-SPIN: Party leaders wave a falukorv on SVT Agenda and blame the previous term (+5% Approval).',
           sv: 'DEBATTKLASSIKER: Partiledarna viftar med en falukorv i SVT Agenda och skyller på förra mandatperioden (+5% Tålamod).',
         },
       ];
@@ -681,51 +679,43 @@ export const App: React.FC = () => {
     setState((p) => ({ ...p, speed: sp }));
   };
 
+  const latestNews = state.news[0];
+
   return (
-    <div className="min-h-screen scada-grid-bg flex flex-col">
-      {/* TOP CONTROL ROOM COMMAND HEADER */}
-      <header className="border-b border-slate-800 bg-slate-950/95 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          {/* Brand Title */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-center text-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.2)]">
-              <Zap className="w-5 h-5" />
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden scada-grid-bg flex flex-col">
+      {/* 1. COMPACT 16:9 TOP HEADER BAR (~44px) */}
+      <header className="border-b border-slate-800 bg-slate-950/95 px-3 py-1.5 shrink-0 z-30">
+        <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2">
+          {/* Title & Chapter Pill */}
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-400/60 flex items-center justify-center text-amber-300 shrink-0">
+              <Zap className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-extrabold tracking-tight text-sm sm:text-base text-white">
-                  KONTROLLRUM SVERIGE: <span className="text-amber-300 font-mono">50,00 Hz</span>
-                </h1>
-                <span className="hidden md:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950 border border-sky-700/60 text-sky-300">
-                  SUNDBYBERG SCADA v2026.2
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                {chapter.monthLabel[lang]} ·{' '}
-                <span className="text-slate-200 font-medium">{chapter.title[lang]}</span>
-              </p>
-            </div>
+            <h1 className="font-extrabold tracking-tight text-xs sm:text-sm text-white whitespace-nowrap">
+              KONTROLLRUM SVERIGE: <span className="text-amber-300 font-mono">50,00 Hz</span>
+            </h1>
+            <span className="hidden md:inline-block text-[11px] text-slate-400 truncate pl-1 border-l border-slate-800">
+              <strong className="text-sky-300 font-mono">{chapter.monthLabel[lang]}</strong> ·{' '}
+              {chapter.title[lang]}
+            </span>
           </div>
 
-          {/* Simulation Clock, Slower Speed Controls (Pause / 0.5x / 1x / 2x), Audio & Language Switch */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-mono flex items-center gap-2">
+          {/* Right Controls: Clock, Speed, Guide, Language, Audio, Reset */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-[11px] font-mono flex items-center gap-1.5">
               <span className="text-sky-300 font-bold">{formatSimClock(state.tick)}</span>
               {!state.endlessMode ? (
-                <span className="text-[10px] text-slate-400">
-                  ({lang === 'sv' ? 'Vinter:' : 'Winter:'} {campaignPct}%)
-                </span>
+                <span className="text-[10px] text-slate-400">({campaignPct}%)</span>
               ) : (
-                <span className="text-[10px] text-emerald-400 font-bold">∞ ENDLESS</span>
+                <span className="text-[10px] text-emerald-400 font-bold">∞</span>
               )}
             </div>
 
-            {/* Calmer Speed Buttons: Pause / 0.5x / 1x / 2x */}
             <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
               <button
                 type="button"
                 onClick={() => setSimSpeed(0)}
-                className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
+                className={`px-1.5 py-0.5 rounded text-[11px] font-mono cursor-pointer ${
                   state.speed === 0
                     ? 'bg-amber-500 text-slate-950 font-bold'
                     : 'text-slate-400 hover:text-white'
@@ -737,36 +727,33 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSimSpeed(0.5)}
-                className={`px-2 py-1 rounded text-xs font-mono cursor-pointer ${
+                className={`px-1.5 py-0.5 rounded text-[11px] font-mono cursor-pointer ${
                   state.speed === 0.5
                     ? 'bg-teal-400 text-slate-950 font-bold'
                     : 'text-slate-400 hover:text-white'
                 }`}
-                title="0.5x Calm Speed (4.2s/tick)"
               >
                 0.5x
               </button>
               <button
                 type="button"
                 onClick={() => setSimSpeed(1)}
-                className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
+                className={`px-1.5 py-0.5 rounded text-[11px] font-mono flex items-center gap-0.5 cursor-pointer ${
                   state.speed === 1
                     ? 'bg-sky-400 text-slate-950 font-bold'
                     : 'text-slate-400 hover:text-white'
                 }`}
-                title="1x Normal Operator Speed (2.5s/tick)"
               >
                 <Play className="w-3 h-3" /> 1x
               </button>
               <button
                 type="button"
                 onClick={() => setSimSpeed(2)}
-                className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
+                className={`px-1.5 py-0.5 rounded text-[11px] font-mono flex items-center gap-0.5 cursor-pointer ${
                   state.speed === 2
                     ? 'bg-emerald-400 text-slate-950 font-bold'
                     : 'text-slate-400 hover:text-white'
                 }`}
-                title="2x Fast Speed (1.25s/tick)"
               >
                 <FastForward className="w-3 h-3" /> 2x
               </button>
@@ -774,170 +761,52 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setGuideOpen(true)}
+              className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 hover:border-emerald-400 text-[11px] font-bold text-emerald-300 flex items-center gap-1 cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{lang === 'sv' ? 'Manual' : 'How to Play'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 sound.click(740);
                 setLang((l) => (l === 'en' ? 'sv' : 'en'));
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-sky-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 hover:border-sky-400 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5 text-sky-400" />
-              <span>{lang === 'en' ? '🇬🇧 EN → 🇸🇪 SV' : '🇸🇪 SV → 🇬🇧 EN'}</span>
+              <span>{lang === 'en' ? 'EN · SV' : 'SV · EN'}</span>
             </button>
 
             <button
               type="button"
               onClick={toggleMute}
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-600 text-slate-300 cursor-pointer"
+              className="p-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-600 text-slate-300 cursor-pointer"
             >
               {muted ? (
-                <VolumeX className="w-4 h-4 text-rose-400" />
+                <VolumeX className="w-3.5 h-3.5 text-rose-400" />
               ) : (
-                <Volume2 className="w-4 h-4 text-emerald-400" />
+                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
               )}
             </button>
 
             <button
               type="button"
               onClick={handleRestart}
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-rose-500/60 text-slate-300 cursor-pointer"
-              title={lang === 'sv' ? 'Starta om skiftet' : 'Reset Shift'}
+              className="p-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-rose-500/60 text-slate-300 cursor-pointer"
+              title={lang === 'sv' ? 'Starta om' : 'Reset'}
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* MAIN CONTENT CONTAINER */}
-      <main className="max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-3.5 flex-1 flex flex-col gap-3.5">
-        {/* TOP KPI STRIP: Bottleneck Billions, Public Approval, Neighbor TSO Goodwill, EU/ACER Fury, Hydro Reservoirs */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {/* 1. Flaskhalskassan */}
-          <div className="scada-panel rounded-xl p-3">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1">
-              <Coins className="w-3.5 h-3.5 text-amber-400" />
-              {lang === 'sv' ? 'Flaskhalskassa (SVK)' : 'Bottleneck Vault'}
-            </div>
-            <div className="font-mono text-lg font-extrabold text-amber-300 mt-0.5">
-              {state.bottleneckMdr.toFixed(1)} <span className="text-xs font-normal">Mdr kr</span>
-            </div>
-            <div className="text-[10px] font-mono text-emerald-400">
-              +{state.bottleneckRatePerTick.toFixed(2)} Mdr/tick
-            </div>
-          </div>
-
-          {/* 2. Folkets Tålamod */}
-          <div className="scada-panel rounded-xl p-3">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              <span className="flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-emerald-400" />
-                {lang === 'sv' ? 'Folkets Tålamod' : 'Public Approval'}
-              </span>
-              <span
-                className={`font-mono text-sm font-bold ${
-                  state.publicApproval < 25 ? 'text-rose-400 animate-pulse' : 'text-emerald-300'
-                }`}
-              >
-                {state.publicApproval.toFixed(0)}%
-              </span>
-            </div>
-            <div className="h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  state.publicApproval < 25
-                    ? 'bg-rose-500'
-                    : state.publicApproval < 50
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400'
-                }`}
-                style={{ width: `${state.publicApproval}%` }}
-              />
-            </div>
-            <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv' ? '0% = Sparkad i TV!' : '0% = Fired on live TV!'}
-            </div>
-          </div>
-
-          {/* 3. Grann-TSO Goodwill */}
-          <div className="scada-panel rounded-xl p-3">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              <span className="flex items-center gap-1">
-                <Handshake className="w-3.5 h-3.5 text-indigo-400" />
-                {lang === 'sv' ? 'Grann-TSO Goodwill' : 'Neighbor TSO Trust'}
-              </span>
-              <span className="font-mono text-sm font-bold text-indigo-300">
-                {state.tsoGoodwill.toFixed(0)}%
-              </span>
-            </div>
-            <div className="h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-indigo-400 transition-all duration-300"
-                style={{ width: `${state.tsoGoodwill}%` }}
-              />
-            </div>
-            <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv' ? 'Krävs för Mothandel & Nödeffekt' : 'Powers Mothandel & HVDC EPC'}
-            </div>
-          </div>
-
-          {/* 4. EU / ACER Vrede */}
-          <div className="scada-panel rounded-xl p-3">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              <span className="flex items-center gap-1">
-                <Scale className="w-3.5 h-3.5 text-sky-400" />
-                {lang === 'sv' ? 'EU / ACER-Vrede' : 'EU / ACER Fury'}
-              </span>
-              <span
-                className={`font-mono text-sm font-bold ${
-                  state.euFury > 75 ? 'text-rose-400 animate-pulse' : 'text-sky-300'
-                }`}
-              >
-                {state.euFury.toFixed(0)}%
-              </span>
-            </div>
-            <div className="h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  state.euFury > 75 ? 'bg-rose-500' : state.euFury > 45 ? 'bg-amber-400' : 'bg-sky-400'
-                }`}
-                style={{ width: `${state.euFury}%` }}
-              />
-            </div>
-            <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv' ? '100% = EU-tvångsförvaltning!' : '100% = Brussels takeover!'}
-            </div>
-          </div>
-
-          {/* 5. Vattenmagasin */}
-          <div className="col-span-2 lg:col-span-1 scada-panel rounded-xl p-3">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              <span className="flex items-center gap-1">
-                <Droplets className="w-3.5 h-3.5 text-cyan-400" />
-                {lang === 'sv' ? 'Vattenmagasin' : 'Hydro Reservoirs'}
-              </span>
-              <span
-                className={`font-mono text-sm font-bold ${
-                  state.hydroReservoirPct < 18 ? 'text-rose-400 animate-pulse' : 'text-cyan-300'
-                }`}
-              >
-                {state.hydroReservoirPct.toFixed(1)}%
-              </span>
-            </div>
-            <div className="h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  state.hydroReservoirPct < 18 ? 'bg-rose-500' : 'bg-cyan-400'
-                }`}
-                style={{ width: `${state.hydroReservoirPct}%` }}
-              />
-            </div>
-            <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv' ? 'Spara vatten till januari!' : 'Save water for Dunkelflaute!'}
-            </div>
-          </div>
-        </div>
-
-        {/* SACRED 50.00 Hz FREQUENCY TELEMETRY + NATIONAL PRODUCTION/CONSUMPTION SUM + CULPRIT ZONE */}
+      {/* 2. MAIN 16:9 WORKSPACE (Fills remaining height with zero page scroll on lg+) */}
+      <main className="max-w-[1680px] w-full mx-auto px-3 py-2 flex-1 min-h-0 flex flex-col gap-2">
+        {/* Unified 50.00 Hz + National Totals + 5 Macro KPIs + Culprit Zone Strip */}
         <FrequencyGauge
           frequencyHz={state.frequencyHz}
           freqHistory={state.freqHistory}
@@ -950,40 +819,28 @@ export const App: React.FC = () => {
           inertiaScore={state.inertiaScore}
           culprit={state.culprit}
           zones={state.zones}
+          bottleneckMdr={state.bottleneckMdr}
+          bottleneckRatePerTick={state.bottleneckRatePerTick}
+          publicApproval={state.publicApproval}
+          tsoGoodwill={state.tsoGoodwill}
+          euFury={state.euFury}
+          hydroReservoirPct={state.hydroReservoirPct}
           onSelectZone={setSelectedZone}
           lang={lang}
         />
 
-        {/* LIVE NATIONAL EVENT, CHRISTMAS, SPORTLOV, MELLO, SOCCER & SEVERE WEATHER RADAR */}
-        <NationalEventRadar
-          activeEvent={state.activeNationalEvent}
-          upcomingEvent={state.upcomingNationalEvent}
-          arneWeiseAiBuilt={
-            state.projects.find((p) => p.id === 'arne-weise-tv-ai')?.status === 'completed'
-          }
-          onTriggerCustomEvent={handleTriggerCustomEvent}
-          lang={lang}
-        />
-
-        {/* MAIN 3-COLUMN CONTROL ROOM WORKSPACE */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* LEFT (4 cols): SVK 2026 Reserves (FCR-N, FCR-D, aFRR, mFRR) + Dispatch Sliders & Tricks */}
-          <div className="lg:col-span-4 space-y-3">
-            <ReservesPanel
-              reserves={state.reserves}
-              nordicPicassoPool={state.nordicPicassoPool}
-              culpritZone={state.culprit.culpritZone}
+        {/* 3-Column Equal-Height Cockpit Grid */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+          {/* LEFT (4 cols): Tabbed Operator Console (Generation | SVK Reserves | Policy & PR) */}
+          <div className="lg:col-span-4 h-full min-h-0">
+            <DispatchPanel
+              state={state}
+              lang={lang}
               selectedZone={selectedZone}
               onSelectZone={setSelectedZone}
               onToggleAfrr={handleToggleAfrr}
               onAdjustMfrr={handleAdjustMfrr}
               onResetMfrr={handleResetMfrr}
-              lang={lang}
-            />
-
-            <DispatchPanel
-              state={state}
-              lang={lang}
               onHydroNorth={handleHydroNorth}
               onHydroSouth={handleHydroSouth}
               onWindCurtail={handleWindCurtail}
@@ -999,8 +856,8 @@ export const App: React.FC = () => {
             />
           </div>
 
-          {/* CENTER (5 cols): Interactive Sweden SE1–SE4 Grid Map + 6 External Neighbor TSOs + Culprit Alerts */}
-          <div className="lg:col-span-5 h-full">
+          {/* CENTER (5 cols): Full-Height Sweden SE1–SE4 Map + Integrated Weather & National Event Radar */}
+          <div className="lg:col-span-5 h-full min-h-0">
             <SwedenMap
               zones={state.zones}
               corridors={state.corridors}
@@ -1009,6 +866,12 @@ export const App: React.FC = () => {
               culprit={state.culprit}
               reactors={state.reactors}
               weatherId={state.weatherId}
+              activeEvent={state.activeNationalEvent}
+              upcomingEvent={state.upcomingNationalEvent}
+              arneWeiseAiBuilt={
+                state.projects.find((p) => p.id === 'arne-weise-tv-ai')?.status === 'completed'
+              }
+              onTriggerCustomEvent={handleTriggerCustomEvent}
               karlshamnActive={state.karlshamnActive}
               selectedZone={selectedZone}
               onSelectZone={setSelectedZone}
@@ -1017,8 +880,8 @@ export const App: React.FC = () => {
             />
           </div>
 
-          {/* RIGHT (3 cols): Cooperating Neighbor TSOs (Mothandel, PICASSO, EPC), Grid Upgrades, Queue & Manual */}
-          <div className="lg:col-span-3 h-full">
+          {/* RIGHT (3 cols): Cooperating Neighbor TSOs, Grid Upgrades & Connection Queue */}
+          <div className="lg:col-span-3 h-full min-h-0">
             <ProjectsAndQueuePanel
               neighbors={state.neighbors}
               nordicPicassoPool={state.nordicPicassoPool}
@@ -1039,49 +902,138 @@ export const App: React.FC = () => {
             />
           </div>
         </div>
-
-        {/* BOTTOM LIVE SATIRICAL NEWS WIRE */}
-        <section className="scada-panel rounded-xl p-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
-            <Newspaper className="w-4 h-4" />
-            <span>
-              {lang === 'sv'
-                ? 'KVÄLLSPRESSEN & DRIFTLOGG FRÅN KONTROLLRUMMET'
-                : 'SWEDISH TABLOID WIRE & CONTROL ROOM LOG'}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-40 overflow-y-auto pr-1">
-            {state.news.slice(0, 6).map((item) => {
-              const badgeStyle =
-                item.severity === 'crisis'
-                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                  : item.severity === 'warn'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                    : item.severity === 'good'
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                      : 'bg-sky-500/20 text-sky-300 border-sky-500/50';
-              return (
-                <div
-                  key={item.id}
-                  className="bg-slate-900/85 border border-slate-800 rounded-lg p-2 text-xs flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span
-                      className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded border ${badgeStyle}`}
-                    >
-                      {item.outlet}
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-500">{item.timeLabel}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-200 leading-snug">{item.headline[lang]}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
       </main>
 
-      {/* MODALS: CRISIS DILEMMAS & WIN/LOSS DEBRIEF */}
+      {/* 3. PINNED BOTTOM BREAKING NEWS & TABLOID BAR (~34px) + EXPANDABLE LOG DRAWER */}
+      <footer className="border-t border-slate-800 bg-slate-950/95 px-3 py-1.5 shrink-0 relative z-20">
+        <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <Newspaper className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            {latestNews && (
+              <>
+                <span
+                  className={`text-[9.5px] font-mono font-bold px-1.5 py-0.2 rounded border shrink-0 ${
+                    latestNews.severity === 'crisis'
+                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
+                      : latestNews.severity === 'warn'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                        : latestNews.severity === 'good'
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                          : 'bg-sky-500/20 text-sky-300 border-sky-500/50'
+                  }`}
+                >
+                  {latestNews.outlet}
+                </span>
+                <span className="text-[11px] text-slate-200 truncate">
+                  {latestNews.headline[lang]}
+                </span>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setLogOpen((o) => !o)}
+            className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 hover:border-amber-400 text-[10.5px] font-mono text-slate-300 flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            <span>
+              {lang === 'sv' ? `Historik (${state.news.length})` : `News Log (${state.news.length})`}
+            </span>
+            <ChevronUp className={`w-3 h-3 transition-transform ${logOpen ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+
+        {/* Collapsible Floating News Log Drawer */}
+        {logOpen && (
+          <div className="absolute bottom-full left-3 right-3 mb-1 max-w-4xl mx-auto scada-panel rounded-xl border border-amber-500/50 p-3 shadow-2xl max-h-64 overflow-y-auto space-y-1.5 z-40">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-1">
+              <span className="text-xs font-bold text-amber-300 uppercase">
+                {lang === 'sv' ? 'Kvällspressen & Kontrollrumslogg' : 'Swedish Tabloid Wire & Control Room Log'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLogOpen(false)}
+                className="p-0.5 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {state.news.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-start gap-2 text-[11px] bg-slate-900/80 border border-slate-800 rounded px-2.5 py-1.5"
+              >
+                <span className="font-mono text-[10px] text-slate-500 shrink-0">{item.timeLabel}</span>
+                <span className="font-mono text-[10px] font-bold text-amber-300 shrink-0">
+                  [{item.outlet}]
+                </span>
+                <span className="text-slate-200">{item.headline[lang]}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </footer>
+
+      {/* QUICK-REFERENCE HOW-TO-PLAY MODAL */}
+      {guideOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-xl w-full scada-panel rounded-2xl border border-emerald-500/60 p-5 space-y-3 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h2 className="text-base font-extrabold text-emerald-300">
+                {lang === 'sv'
+                  ? '⚡ Snabbguide: Kontrollrummet i Sundbyberg'
+                  : '⚡ Operator Quick Guide: Sundbyberg Control Room'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-300 leading-relaxed">
+              <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                <strong className="text-emerald-300">
+                  1. {lang === 'sv' ? 'Håll 50,00 Hz:' : 'Hold 50.00 Hz:'}
+                </strong>{' '}
+                {lang === 'sv'
+                  ? 'Σ Produktion + Grann-TSO + Reserver måste matcha Σ Förbrukning. Under 49,50 Hz eller över 50,50 Hz i 8 tick släcker hela Sverige!'
+                  : 'Σ Production + Neighbor TSOs + Reserves must match Σ Consumption. Staying <49.50 Hz or >50.50 Hz for 8 ticks causes a national blackout!'}
+              </div>
+              <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                <strong className="text-sky-300">
+                  2. {lang === 'sv' ? 'FCR → aFRR → Manuell mFRR:' : 'FCR → aFRR → Manual mFRR:'}
+                </strong>{' '}
+                {lang === 'sv'
+                  ? 'FCR-N (±226 MW) och FCR-D (+547/-528 MW) bromsar plötsliga fel automatiskt. Titta på vilket elområde (SE1–SE4) som blinkar rött som ΔHz-orsak och justera Vattenkraften eller ropa av manuell mFRR där!'
+                  : 'FCR-N (±226 MW) and FCR-D (+547/-528 MW) arrest sudden shocks automatically. Check which zone (SE1–SE4) flashes as the ΔHz culprit, then adjust Hydro or dispatch manual mFRR in that zone!'}
+              </div>
+              <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+                <strong className="text-indigo-300">
+                  3. {lang === 'sv' ? 'Grann-TSO:er & Flaskhalsmiljarder:' : 'Neighbor TSOs & Bottleneck Billions:'}
+                </strong>{' '}
+                {lang === 'sv'
+                  ? 'Trånga 1950-talsledningar ger höga elpriser i SE4 men fyller din Kassa med miljarder! Använd pengarna till Nätplan, Elstöd, Mothandel (±350 MW) med Statnett/Fingrid/Energinet eller HVDC Nödeffekt.'
+                  : 'Congested 1950s trunk lines spike southern prices (hurting Public Approval) while filling your Vault with Bottleneck Billions! Spend them on Upgrades, Elstöd handouts, or Neighbor TSO countertrading.'}
+              </div>
+            </div>
+
+            <div className="pt-1 text-right">
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+              >
+                {lang === 'sv' ? 'Tillbaka till spakarna!' : 'Back to the Console!'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CRISIS DILEMMAS & WIN/LOSS MODALS */}
       <DilemmaModal
         dilemma={state.activeDilemma}
         outcome={state.outcome}
