@@ -250,3 +250,17 @@ We built a fast headless Monte Carlo benchmark ([scripts/simulate.ts](./scripts/
 | **`CASUAL_REACTIVE`** | `1%` | **`62%`** | `62%` Win, `31%` Blackout, `7%` Fired by Public | **`32.6%`** | Volvo 240 Dam (`42%`), Tractor Blockade (`100%`), CNN Oil (`100%`) |
 | **`SKILLED_SVK`** | `0%` | **`100%`** | `100%` Win (`minFreq = 49.4 Hz`, tense!) | **`29.4%`** | Tractor Blockade (`100%`), Scrooge Vault (`74%`), Volvo 240 (`7%`) |
 | **`GREEDY_HOARDER`** | `0%` | **`0%`** | **`46%` EU ACER Takeover**, `54%` Blackout | `57.5%` | ACER Arlanda (`100%`), Scrooge Vault (`100%`) |
+
+
+---
+
+## 10. Iteration 8 — GUI Unslop Pass (Sundbyberg Night-Shift Control Desk)
+
+Applied the 9-pass `unslop` design system (CC-BY-4.0, Damir Sokolovsky `@heydamir`) across the entire 16:9 game interface while keeping every satirical feature, interactive switch, and single-screen layout fit:
+
+- **Direction:**
+  - **Product:** Satirical grid-control simulator operating Sweden's national transmission network (`SE1–SE4`) at `50.00 Hz` through winter crises and political theatre.
+  - **Character:** `Exact, deadpan, nocturnal` — serious Nordic utility instrumentation delivering absurd Swedish energy comedy with a straight face.
+  - **World:** Svenska kraftnät's night-shift national control desk in Sundbyberg: matte graphite neutral ramp (`#0f0f10` canvas, `#141415` panels, `#19191b` cards, `#232325` active controls, `#0b0b0c` recessed instrument wells), `8%` hairlines, three text roles (`#ededed`, `#a1a1a6`, `#85858b`), `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`, weights 400–600), and one high-voltage signal amber accent (`#eab308`) alongside toned-down semantic indicators.
+  - **Moments:** (1) Luminous **Sweden `SE1–SE4` & Neighboring TSOs transmission schematic** encoding zonal spot-price stress, MFK load-shedding hatch patterns, and directional power flows; (2) Calibrated **`50.00 Hz` linear synchroscope instrument** with FCR-N (`49.9–50.1 Hz`) and FCR-D (`49.5–50.5 Hz`) containment bands.
+  - **Signature:** Engraved physical **control-desk keycaps** (`.desk-keycap`: `Space`, `Q–R`, `1–3`, `K`, `P`, `H`, `N`) and tactile hardware faders/switches.

@@ -13,8 +13,6 @@ import {
   PauseOctagon,
   ShieldCheck,
   ShieldX,
-  ThumbsDown,
-  ThumbsUp,
   X,
   XCircle,
   Zap,
@@ -96,7 +94,6 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
     (p) => isFinishedStatus(p.status) && p.hidden
   ).length;
 
-  // Filter & order projects: Building first -> Unhidden Finished -> Available sorted by cost
   const displayedProjects = projects
     .filter((p) => {
       if (p.hidden) return false;
@@ -116,81 +113,77 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
     });
 
   return (
-    <div className="scada-panel rounded-xl p-2.5 flex flex-col h-full min-h-0 gap-2">
-      {/* 3 Main Tabs: TSOs | Upgrades | Queue */}
-      <div className="grid grid-cols-3 gap-1 bg-slate-950/90 p-1 rounded-lg border border-slate-800 shrink-0">
+    <section className="desk-panel p-3 flex flex-col h-full min-h-0 gap-2">
+      {/* 3 Quiet Segmented Tabs: TSOs | Upgrades | Queue */}
+      <div className="grid grid-cols-3 gap-1 bg-[#19191b] p-1 rounded-[10px] border border-white/[0.08] shrink-0">
         <button
           type="button"
           onClick={() => setTab('tso')}
-          className={`py-1.5 px-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 ease-desk cursor-pointer ${
             tab === 'tso'
-              ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/60'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <Globe2 className="w-3.5 h-3.5 shrink-0" />
+          <Globe2 className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
           <span className="truncate">{lang === 'sv' ? 'Grannar' : 'TSOs'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setTab('projects')}
-          className={`py-1.5 px-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 ease-desk cursor-pointer ${
             tab === 'projects'
-              ? 'bg-sky-500/20 text-sky-200 border border-sky-500/50'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <HardHat className="w-3.5 h-3.5 shrink-0" />
+          <HardHat className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
           <span className="truncate">{lang === 'sv' ? 'Nätplan' : 'Upgrades'}</span>
           {buildingCount > 0 && (
-            <span className="px-1 text-[9.5px] font-mono rounded-full bg-sky-400 text-slate-950 font-bold">
-              {buildingCount}
-            </span>
+            <span className="font-mono text-[11px] text-[#eab308]">{buildingCount}</span>
           )}
         </button>
 
         <button
           type="button"
           onClick={() => setTab('queue')}
-          className={`py-1.5 px-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 ease-desk cursor-pointer ${
             tab === 'queue'
-              ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <Building2 className="w-3.5 h-3.5 shrink-0" />
+          <Building2 className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
           <span className="truncate">{lang === 'sv' ? 'Kö' : 'Queue'}</span>
           {applicants.length > 0 && (
-            <span className="px-1 text-[9.5px] font-mono rounded-full bg-amber-500 text-slate-950 font-bold">
-              {applicants.length}
-            </span>
+            <span className="font-mono text-[11px] text-[#eab308]">{applicants.length}</span>
           )}
         </button>
       </div>
 
       {/* UPGRADES FILTER & HIDE-FINISHED TOOLBAR */}
       {tab === 'projects' && (
-        <div className="space-y-1.5 shrink-0">
-          {/* Category Pills */}
-          <div className="grid grid-cols-5 gap-1 font-mono text-[9.5px]">
+        <div className="space-y-1 shrink-0">
+          {/* Emoji-free Category Filter Bar */}
+          <div className="grid grid-cols-5 gap-1 text-[11px]">
             {(
               [
                 { id: 'all', en: 'All', sv: 'Alla' },
-                { id: 'quick', en: '⚡Cheap', sv: '⚡Snabb' },
-                { id: 'grid', en: '🔌Grid', sv: '🔌Nät' },
-                { id: 'power', en: '⚛Power', sv: '⚛Kraft' },
-                { id: 'flex', en: '🔋Flex', sv: '🔋Flex' },
+                { id: 'quick', en: 'Quick', sv: 'Snabb' },
+                { id: 'grid', en: 'Grid', sv: 'Nät' },
+                { id: 'power', en: 'Power', sv: 'Kraft' },
+                { id: 'flex', en: 'Flex', sv: 'Flex' },
               ] as Array<{ id: UpgradeFilter; en: string; sv: string }>
             ).map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setFilter(f.id)}
-                className={`py-1 rounded border transition cursor-pointer truncate ${
+                className={`h-7 rounded-[6px] border font-medium transition-colors duration-150 ease-desk cursor-pointer truncate ${
                   filter === f.id
-                    ? 'bg-sky-500/25 border-sky-400 text-white font-bold'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#232325] border-white/[0.18] text-[#ededed]'
+                    : 'bg-[#19191b] border-white/[0.06] text-[#85858b] hover:text-[#ededed]'
                 }`}
               >
                 {f[lang]}
@@ -198,16 +191,16 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
             ))}
           </div>
 
-          {/* Hide Finished / Show Hidden Sweep Bar */}
+          {/* Hide Finished / Show Hidden Bar */}
           {(visibleFinishedCount > 0 || hiddenFinishedCount > 0) && (
-            <div className="flex items-center justify-between gap-1.5 bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 text-[10px]">
+            <div className="flex items-center justify-between gap-2 bg-[#19191b] border border-white/[0.08] rounded-[8px] px-2 py-1 text-[11px]">
               {visibleFinishedCount > 0 ? (
                 <button
                   type="button"
                   onClick={onHideAllFinishedProjects}
-                  className="text-slate-300 hover:text-amber-300 flex items-center gap-1 font-semibold cursor-pointer"
+                  className="text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-2 font-medium transition-colors duration-150 ease-desk cursor-pointer"
                 >
-                  <EyeOff className="w-3 h-3 text-amber-400" />
+                  <EyeOff className="w-4 h-4 stroke-[1.5] text-[#85858b]" />
                   <span>
                     {lang === 'sv'
                       ? `Dölj klara (${visibleFinishedCount})`
@@ -215,8 +208,8 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                   </span>
                 </button>
               ) : (
-                <span className="text-slate-500">
-                  {lang === 'sv' ? 'Alla klara dolda' : 'Finished hidden'}
+                <span className="text-[#85858b]">
+                  {lang === 'sv' ? 'Klara projekt dolda' : 'Finished hidden'}
                 </span>
               )}
 
@@ -224,13 +217,13 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                 <button
                   type="button"
                   onClick={onShowAllHiddenProjects}
-                  className="text-sky-300 hover:text-sky-200 flex items-center gap-1 font-mono cursor-pointer"
+                  className="text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-2 font-mono transition-colors duration-150 ease-desk cursor-pointer"
                 >
-                  <Eye className="w-3 h-3" />
+                  <Eye className="w-4 h-4 stroke-[1.5] text-[#85858b]" />
                   <span>
                     {lang === 'sv'
-                      ? `Visa dolda (${hiddenFinishedCount})`
-                      : `Show hidden (${hiddenFinishedCount})`}
+                      ? `Visa (${hiddenFinishedCount})`
+                      : `Show (${hiddenFinishedCount})`}
                   </span>
                 </button>
               )}
@@ -240,39 +233,46 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
       )}
 
       {/* SCROLLABLE BODY */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
+      <div className="flex-1 min-h-0 overflow-y-auto desk-scroll pr-1 space-y-2">
         {/* TAB 1: NEIGHBORING TSO COOPERATION */}
         {tab === 'tso' && (
           <>
-            <div className="grid grid-cols-1 gap-1.5">
+            <div className="grid grid-cols-1 gap-2">
               <button
                 type="button"
                 onClick={onTogglePicassoPool}
-                className={`w-full text-left p-2 rounded-lg border text-xs transition cursor-pointer ${
+                className={`w-full text-left p-3 rounded-[10px] border text-xs transition-colors duration-150 ease-desk cursor-pointer ${
                   nordicPicassoPool
-                    ? 'bg-indigo-950/50 border-indigo-400 text-indigo-100'
-                    : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-[#232325] border-[#eab308]/50 text-[#ededed]'
+                    : 'bg-[#19191b] border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.18]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-bold flex items-center gap-1 text-[11px] truncate">
-                    <Network className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                    {lang === 'sv' ? 'Nordisk PICASSO-Pool' : 'Nordic PICASSO Pool'}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-[#ededed] flex items-center gap-2 truncate">
+                    <Network className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                    <span className="truncate">
+                      {lang === 'sv' ? 'Nordisk PICASSO-pool' : 'Nordic PICASSO pool'}
+                    </span>
+                    <kbd className="desk-keycap hidden xl:inline-flex">P</kbd>
                   </span>
-                  <span className="font-mono text-[10px] font-bold shrink-0">
+                  <span
+                    className={`font-mono text-[11px] font-medium shrink-0 ${
+                      nordicPicassoPool ? 'text-[#4ade80]' : 'text-[#85858b]'
+                    }`}
+                  >
                     {nordicPicassoPool
                       ? lang === 'sv'
-                        ? 'POOLAD'
-                        : 'POOLED'
+                        ? 'Poolad'
+                        : 'Pooled'
                       : lang === 'sv'
-                        ? 'ENSKILD'
-                        : 'SOLO'}
+                        ? 'Enskild'
+                        : 'Solo'}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[#85858b] mt-1">
                   {lang === 'sv'
-                    ? 'Höjer auto-aFRR till +240/-290 MW & sänker EU-vrede.'
-                    : 'Expands auto-aFRR to +240/-290 MW & reduces EU Fury.'}
+                    ? 'Höjer auto-aFRR till +240/-290 MW och minskar EU-tryck'
+                    : 'Expands auto-aFRR to +240/-290 MW and eases EU pressure'}
                 </div>
               </button>
 
@@ -280,31 +280,37 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                 type="button"
                 disabled={!hvdcEpcActive && tsoGoodwill <= 12}
                 onClick={onToggleHvdcEpc}
-                className={`w-full text-left p-2 rounded-lg border text-xs transition cursor-pointer disabled:opacity-40 ${
+                className={`w-full text-left p-3 rounded-[10px] border text-xs transition-colors duration-150 ease-desk cursor-pointer disabled:opacity-40 ${
                   hvdcEpcActive
-                    ? 'bg-rose-950/60 border-rose-400 text-rose-100'
-                    : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-rose-500/50'
+                    ? 'bg-[#232325] border-[#eab308]/60 text-[#ededed]'
+                    : 'bg-[#19191b] border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.18]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-bold flex items-center gap-1 text-[11px] truncate">
-                    <Zap className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    {lang === 'sv' ? 'HVDC Nödeffekt (+1 200 MW)' : 'HVDC Emergency (+1,200 MW)'}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-[#ededed] flex items-center gap-2 truncate">
+                    <Zap className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                    <span className="truncate">
+                      {lang === 'sv' ? 'HVDC nödeffekt (+1 200 MW)' : 'HVDC emergency (+1,200 MW)'}
+                    </span>
                   </span>
-                  <span className="font-mono text-[10px] font-bold shrink-0">
+                  <span
+                    className={`font-mono text-[11px] font-medium shrink-0 ${
+                      hvdcEpcActive ? 'text-[#eab308]' : 'text-[#85858b]'
+                    }`}
+                  >
                     {hvdcEpcActive
                       ? lang === 'sv'
-                        ? 'AKTIV'
-                        : 'ACTIVE'
+                        ? 'Aktiv'
+                        : 'Active'
                       : lang === 'sv'
-                        ? 'REDO'
-                        : 'READY'}
+                        ? 'Redo'
+                        : 'Standby'}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
+                <div className="text-[11px] text-[#85858b] mt-1">
                   {lang === 'sv'
-                    ? 'Laglig nödhjälp på alla 5 HVDC-kablar (drar TSO-Goodwill).'
-                    : 'Legal emergency help on all 5 HVDC links (uses TSO Trust).'}
+                    ? 'Lagligt nödstöd på alla 5 HVDC-länkar, förbrukar TSO-stöd'
+                    : 'Legal emergency support across 5 HVDC links, draws TSO trust'}
                 </div>
               </button>
             </div>
@@ -315,31 +321,35 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                 <div
                   key={nId}
                   title={n.statusNote[lang]}
-                  className="rounded-lg border border-slate-800 bg-slate-900/75 p-2 text-xs space-y-1"
+                  className="desk-card p-2 text-xs space-y-2"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="font-bold text-white text-[11px] flex items-center gap-1 truncate">
-                      <span>{n.flag}</span>
-                      <span className="truncate">{n.tsoName}</span>
-                      <span className="text-[9.5px] font-mono text-slate-400">({n.primaryZone})</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded-[4px] bg-[#141415] border border-white/[0.08] font-mono text-[11px] text-[#a1a1a6] shrink-0">
+                        {n.countryCode}
+                      </span>
+                      <span className="font-medium text-[#ededed] truncate">{n.tsoName}</span>
+                      <span className="text-[11px] font-mono text-[#85858b] shrink-0">
+                        {n.primaryZone}
+                      </span>
                     </div>
                     <span
-                      className={`font-mono text-[11px] font-bold shrink-0 ${
-                        n.netFlowMW >= 0 ? 'text-emerald-300' : 'text-amber-300'
+                      className={`font-mono text-xs font-medium shrink-0 ${
+                        n.netFlowMW >= 0 ? 'text-[#4ade80]' : 'text-[#eab308]'
                       }`}
                     >
                       {n.netFlowMW >= 0 ? `+${n.netFlowMW}` : n.netFlowMW} MW
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1 font-mono text-[9.5px]">
+                  <div className="grid grid-cols-3 gap-1 font-mono text-[11px]">
                     <button
                       type="button"
                       onClick={() => onSetCountertrade(nId, -350)}
-                      className={`py-0.5 rounded border transition cursor-pointer ${
+                      className={`h-6 rounded-[6px] border transition-colors duration-150 ease-desk cursor-pointer ${
                         n.countertradeMW < 0
-                          ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100 font-bold'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#232325] border-white/[0.24] text-[#ededed] font-medium'
+                          : 'bg-[#141415] border-white/[0.06] text-[#85858b] hover:text-[#ededed]'
                       }`}
                     >
                       -350
@@ -347,10 +357,10 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onSetCountertrade(nId, 0)}
-                      className={`py-0.5 rounded border transition cursor-pointer ${
+                      className={`h-6 rounded-[6px] border transition-colors duration-150 ease-desk cursor-pointer ${
                         n.countertradeMW === 0
-                          ? 'bg-slate-800 border-slate-600 text-white font-bold'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#232325] border-white/[0.16] text-[#ededed] font-medium'
+                          : 'bg-[#141415] border-white/[0.06] text-[#85858b] hover:text-[#ededed]'
                       }`}
                     >
                       {lang === 'sv' ? 'Marknad' : 'Market'}
@@ -358,10 +368,10 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onSetCountertrade(nId, 350)}
-                      className={`py-0.5 rounded border transition cursor-pointer ${
+                      className={`h-6 rounded-[6px] border transition-colors duration-150 ease-desk cursor-pointer ${
                         n.countertradeMW > 0
-                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100 font-bold'
-                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#232325] border-[#4ade80]/50 text-[#ededed] font-medium'
+                          : 'bg-[#141415] border-white/[0.06] text-[#85858b] hover:text-[#ededed]'
                       }`}
                     >
                       +350
@@ -373,87 +383,91 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
           </>
         )}
 
-        {/* TAB 2: 27+ CREATIVE GRID UPGRADES WITH RISK, TWISTS, FAILURES & HIDE BUTTON */}
+        {/* TAB 2: 32 MULTI-OUTCOME GRID UPGRADES */}
         {tab === 'projects' &&
           (displayedProjects.length === 0 ? (
-            <div className="text-center py-8 text-xs text-slate-400">
+            <div className="text-center py-8 text-xs text-[#85858b]">
               {lang === 'sv'
-                ? 'Inga synliga projekt i denna kategori!'
-                : 'No visible upgrades in this category!'}
+                ? 'Inga synliga projekt i denna kategori'
+                : 'No visible upgrades in this category'}
             </div>
           ) : (
             displayedProjects.map((p) => {
               const canAfford = bottleneckMdr >= p.costMdr;
-              const pct = Math.round((p.progressTicks / Math.max(1, p.durationTicks)) * 100);
+              const ratio = Math.min(1, p.progressTicks / Math.max(1, p.durationTicks));
+              const pct = Math.round(ratio * 100);
               const isDone = isFinishedStatus(p.status);
 
               const cardStyle =
                 p.status === 'completed'
-                  ? 'bg-emerald-950/25 border-emerald-600/50'
+                  ? 'bg-[#19191b] border-[#4ade80]/35'
                   : p.status === 'twisted'
-                    ? 'bg-amber-950/30 border-amber-500/60'
+                    ? 'bg-[#19191b] border-[#eab308]/45'
                     : p.status === 'failed' || p.status === 'vetoed'
-                      ? 'bg-rose-950/35 border-rose-500/60'
+                      ? 'bg-[#19191b] border-[#f87171]/45'
                       : p.status === 'building'
-                        ? 'bg-sky-950/35 border-sky-400/70'
-                        : 'bg-slate-900/75 border-slate-800 hover:border-slate-700';
+                        ? 'bg-[#232325] border-[#eab308]/50'
+                        : 'bg-[#19191b] border-white/[0.08] hover:border-white/[0.18]';
 
               return (
-                <div key={p.id} className={`rounded-lg border p-2 text-xs space-y-1.5 ${cardStyle}`}>
-                  {/* Title + Cost / Hide Button */}
-                  <div className="flex items-start justify-between gap-1.5">
-                    <div className="font-bold text-slate-100 text-[11.5px] leading-snug">
-                      {p.title[lang]}
-                    </div>
+                <div
+                  key={p.id}
+                  className={`rounded-[10px] border p-3 text-xs space-y-2 transition-colors duration-150 ease-desk ${cardStyle}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-medium text-[#ededed] leading-snug">{p.title[lang]}</div>
                     {isDone ? (
                       <button
                         type="button"
                         onClick={() => onHideProject(p.id)}
-                        title={lang === 'sv' ? 'Dölj detta klara projekt' : 'Hide this finished upgrade'}
-                        className="px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700 hover:border-slate-400 text-[9.5px] font-mono text-slate-300 flex items-center gap-0.5 shrink-0 cursor-pointer"
+                        title={
+                          lang === 'sv' ? 'Dölj detta klara projekt' : 'Hide finished upgrade'
+                        }
+                        className="h-6 px-2 rounded-[6px] bg-[#141415] border border-white/[0.08] hover:border-white/[0.2] text-[11px] font-mono text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1 shrink-0 transition-colors duration-150 ease-desk cursor-pointer"
                       >
-                        <X className="w-2.5 h-2.5" />
+                        <X className="w-4 h-4 stroke-[1.5]" />
                         <span>{lang === 'sv' ? 'Dölj' : 'Hide'}</span>
                       </button>
                     ) : (
-                      <span className="font-mono text-[10.5px] font-bold text-amber-300 shrink-0">
+                      <span className="font-mono text-xs font-medium text-[#eab308] shrink-0">
                         {p.costMdr} Mdr
                       </span>
                     )}
                   </div>
 
-                  {/* Description & Ironic Warning (when available or building) */}
                   {!isDone && (
                     <>
-                      <p className="text-[10.5px] text-slate-300 leading-snug">
+                      <p className="text-[11px] text-[#a1a1a6] leading-relaxed">
                         {p.description[lang]}
                       </p>
-                      <p className="text-[9.5px] italic text-amber-200/75 leading-snug">
-                        “{p.irony[lang]}”
+                      <p className="text-[11px] text-[#85858b] leading-snug pl-2 border-l border-white/[0.12]">
+                        {p.irony[lang]}
                       </p>
                     </>
                   )}
 
-                  {/* Available Footer: Duration + Risk Pill + Build Button */}
                   {p.status === 'available' && (
-                    <div className="pt-0.5 flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5 text-[9.5px] font-mono">
-                        <span className="text-slate-400 flex items-center gap-0.5">
-                          <Clock className="w-3 h-3" /> {p.durationTicks}t
+                    <div className="pt-0.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 text-[11px] font-mono text-[#85858b]">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-4 h-4 stroke-[1.5]" />
+                          <span>{p.durationTicks}t</span>
                         </span>
                         {p.riskPct === 0 ? (
-                          <span className="text-emerald-400 flex items-center gap-0.5">
-                            <ShieldCheck className="w-3 h-3" />
-                            {lang === 'sv' ? 'Säker' : 'Safe'}
+                          <span className="text-[#4ade80] flex items-center gap-1">
+                            <ShieldCheck className="w-4 h-4 stroke-[1.5]" />
+                            <span>{lang === 'sv' ? 'Säker' : 'Safe'}</span>
                           </span>
                         ) : (
                           <span
-                            className={`flex items-center gap-0.5 ${
-                              p.riskPct >= 40 ? 'text-rose-300' : 'text-amber-300'
+                            className={`flex items-center gap-1 ${
+                              p.riskPct >= 40 ? 'text-[#f87171]' : 'text-[#eab308]'
                             }`}
                           >
-                            <Dices className="w-3 h-3" />
-                            {p.riskPct}% {lang === 'sv' ? 'twist/risk' : 'risk'}
+                            <Dices className="w-4 h-4 stroke-[1.5]" />
+                            <span>
+                              {p.riskPct}% {lang === 'sv' ? 'risk' : 'risk'}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -462,55 +476,62 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                         type="button"
                         disabled={!canAfford}
                         onClick={() => onStartProject(p.id)}
-                        className="px-2.5 py-0.5 rounded bg-sky-500 hover:bg-sky-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-[10.5px] transition cursor-pointer disabled:cursor-not-allowed"
+                        className="h-7 px-3 rounded-[6px] bg-[#ededed] hover:bg-white active:scale-[0.98] disabled:bg-[#232325] disabled:text-[#85858b] text-[#0f0f10] font-medium text-xs transition-[transform,background-color] duration-150 ease-desk cursor-pointer disabled:cursor-not-allowed"
                       >
                         {lang === 'sv' ? 'Bygg' : 'Build'}
                       </button>
                     </div>
                   )}
 
-                  {/* Building Progress Bar */}
                   {p.status === 'building' && (
-                    <div className="pt-0.5">
-                      <div className="flex justify-between text-[9.5px] font-mono text-sky-300 mb-0.5">
+                    <div className="space-y-1 pt-0.5">
+                      <div className="flex justify-between text-[11px] font-mono text-[#a1a1a6]">
                         <span>
                           {lang === 'sv'
-                            ? `Bygger (${p.progressTicks}/${p.durationTicks}t)...`
-                            : `Building (${p.progressTicks}/${p.durationTicks}t)...`}
+                            ? `Bygger (${p.progressTicks}/${p.durationTicks}t)`
+                            : `Building (${p.progressTicks}/${p.durationTicks}t)`}
                         </span>
-                        <span>{pct}%</span>
+                        <span className="text-[#ededed]">{pct}%</span>
                       </div>
-                      <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-sky-400 transition-all" style={{ width: `${pct}%` }} />
+                      <div className="h-1.5 bg-[#141415] rounded-[3px] overflow-hidden">
+                        <div
+                          className="h-full w-full bg-[#eab308] origin-left transition-transform duration-200 ease-desk"
+                          style={{ transform: `scaleX(${ratio})` }}
+                        />
                       </div>
                     </div>
                   )}
 
-                  {/* Finished Outcome Report (Success / Plot Twist / Backfire / Veto) */}
                   {p.status === 'completed' && (
-                    <div className="text-[10.5px] text-emerald-300 leading-snug flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>{p.outcomeNote ? p.outcomeNote[lang] : lang === 'sv' ? 'I drift!' : 'Online!'}</span>
+                    <div className="text-[11px] text-[#a1a1a6] leading-snug flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#4ade80] shrink-0 mt-0.5" />
+                      <span>
+                        {p.outcomeNote
+                          ? p.outcomeNote[lang]
+                          : lang === 'sv'
+                            ? 'I drift'
+                            : 'Commissioned'}
+                      </span>
                     </div>
                   )}
 
                   {p.status === 'twisted' && (
-                    <div className="text-[10.5px] text-amber-200 leading-snug flex items-start gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="text-[11px] text-[#a1a1a6] leading-snug flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 stroke-[1.5] text-[#eab308] shrink-0 mt-0.5" />
                       <span>{p.outcomeNote?.[lang]}</span>
                     </div>
                   )}
 
                   {p.status === 'failed' && (
-                    <div className="text-[10.5px] text-rose-200 leading-snug flex items-start gap-1.5">
-                      <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                    <div className="text-[11px] text-[#a1a1a6] leading-snug flex items-start gap-2">
+                      <XCircle className="w-4 h-4 stroke-[1.5] text-[#f87171] shrink-0 mt-0.5" />
                       <span>{p.outcomeNote?.[lang]}</span>
                     </div>
                   )}
 
                   {p.status === 'vetoed' && (
-                    <div className="text-[10.5px] text-rose-200 leading-snug flex items-start gap-1.5">
-                      <ShieldX className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                    <div className="text-[11px] text-[#a1a1a6] leading-snug flex items-start gap-2">
+                      <ShieldX className="w-4 h-4 stroke-[1.5] text-[#f87171] shrink-0 mt-0.5" />
                       <span>{p.outcomeNote?.[lang]}</span>
                     </div>
                   )}
@@ -519,75 +540,74 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
             })
           ))}
 
-        {/* TAB 3: CONNECTION QUEUE */}
+        {/* TAB 3: INDUSTRIAL & AI CONNECTION QUEUE */}
         {tab === 'queue' && (
           <>
-            <div className="bg-slate-900/90 border border-amber-500/40 rounded-lg p-2 flex items-center justify-between gap-2">
+            <div className="desk-card p-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[11px] font-bold text-amber-300 flex items-center gap-1">
-                  <PauseOctagon className="w-3.5 h-3.5 shrink-0" />
+                <div className="text-xs font-medium text-[#ededed] flex items-center gap-2">
+                  <PauseOctagon className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
                   <span className="truncate">
-                    {lang === 'sv' ? 'Anslutningsstopp (7 mån)' : 'Connection Moratorium'}
+                    {lang === 'sv' ? 'Anslutningsstopp' : 'Connection moratorium'}
                   </span>
                 </div>
-                <div className="text-[9.5px] text-slate-400">
+                <div className="text-[11px] text-[#85858b] mt-0.5">
                   {moratoriumTicks > 0
-                    ? `${moratoriumTicks}t ${lang === 'sv' ? 'kvar' : 'left'}`
+                    ? `${moratoriumTicks}t ${lang === 'sv' ? 'återstår' : 'remaining'}`
                     : lang === 'sv'
-                      ? 'Frys kön i 35t (+4% Folket)'
-                      : 'Freeze queue 35t (+4% Public)'}
+                      ? 'Frys kön i 35t (+4% tålamod)'
+                      : 'Freeze queue 35t (+4% approval)'}
                 </div>
               </div>
               <button
                 type="button"
                 disabled={moratoriumTicks > 0}
                 onClick={onTriggerMoratorium}
-                className="px-2 py-1 rounded bg-amber-500/20 border border-amber-400 text-amber-200 hover:bg-amber-500/30 disabled:opacity-40 text-[10.5px] font-bold shrink-0 cursor-pointer"
+                className="h-7 px-3 rounded-[6px] bg-[#232325] border border-white/[0.14] hover:border-white/[0.26] disabled:opacity-40 text-xs font-medium text-[#ededed] shrink-0 transition-colors duration-150 ease-desk cursor-pointer"
               >
-                {moratoriumTicks > 0 ? `${moratoriumTicks}t` : lang === 'sv' ? 'Pausa' : 'Freeze'}
+                {moratoriumTicks > 0
+                  ? `${moratoriumTicks}t`
+                  : lang === 'sv'
+                    ? 'Frys kö'
+                    : 'Freeze'}
               </button>
             </div>
 
             {applicants.length === 0 ? (
-              <div className="text-center py-8 text-xs text-slate-400">
-                {lang === 'sv' ? 'Anslutningskön är tom!' : 'Connection queue is empty!'}
+              <div className="text-center py-8 text-xs text-[#85858b]">
+                {lang === 'sv' ? 'Anslutningskön är tom' : 'Connection queue is empty'}
               </div>
             ) : (
               applicants.map((app) => (
-                <div
-                  key={app.id}
-                  className="rounded-lg border border-slate-800 bg-slate-900/75 p-2 text-xs space-y-1"
-                >
-                  <div className="flex items-start justify-between gap-1.5">
+                <div key={app.id} className="desk-card p-3 text-xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-bold text-white text-[11.5px] truncate">{app.name}</div>
-                      <div className="text-[9.5px] text-sky-300 font-mono">
-                        {app.zone} · <strong>+{app.demandMW} MW</strong>
+                      <div className="font-medium text-[#ededed] truncate">{app.name}</div>
+                      <div className="text-[11px] text-[#a1a1a6] font-mono mt-0.5">
+                        {app.zone} · <span className="text-[#ededed]">+{app.demandMW} MW</span>
                       </div>
                     </div>
-                    <span className="text-[9.5px] font-mono bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 px-1.5 py-0.5 rounded shrink-0">
+                    <span className="text-[11px] font-mono text-[#4ade80] shrink-0">
                       +{app.feeMdr} Mdr
                     </span>
                   </div>
 
-                  <p className="text-[10.5px] text-slate-300 leading-snug">{app.pitch[lang]}</p>
+                  <p className="text-[11px] text-[#a1a1a6] leading-relaxed">{app.pitch[lang]}</p>
 
-                  <div className="pt-0.5 flex items-center gap-1.5">
+                  <div className="pt-0.5 grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       disabled={moratoriumTicks > 0}
                       onClick={() => onAcceptApplicant(app.id)}
-                      className="flex-1 py-1 px-1.5 rounded bg-emerald-600/25 border border-emerald-500/60 hover:bg-emerald-600/40 disabled:opacity-35 text-emerald-200 font-semibold text-[10.5px] flex items-center justify-center gap-1 cursor-pointer"
+                      className="h-7 px-2 rounded-[6px] bg-[#ededed] hover:bg-white active:scale-[0.98] disabled:opacity-35 text-[#0f0f10] font-medium text-xs transition-[transform,background-color] duration-150 ease-desk cursor-pointer"
                     >
-                      <ThumbsUp className="w-3 h-3" />
                       {lang === 'sv' ? 'Anslut' : 'Approve'}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRejectApplicant(app.id)}
-                      className="flex-1 py-1 px-1.5 rounded bg-rose-950/50 border border-rose-700/60 hover:border-rose-400 text-rose-200 font-semibold text-[10.5px] flex items-center justify-center gap-1 cursor-pointer"
+                      className="h-7 px-2 rounded-[6px] bg-[#232325] border border-white/[0.12] hover:border-white/[0.24] active:scale-[0.98] text-[#a1a1a6] hover:text-[#ededed] font-medium text-xs transition-[transform,border-color,color] duration-150 ease-desk cursor-pointer"
                     >
-                      <ThumbsDown className="w-3 h-3" />
                       {lang === 'sv' ? 'Avslå' : 'Reject'}
                     </button>
                   </div>
@@ -597,6 +617,6 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 };

@@ -1,20 +1,16 @@
 import React, { useState } from 'react';
 import {
-  Atom,
   Banknote,
   Cable,
   Coffee,
   Cpu,
-  Droplets,
   Flame,
   Gauge,
-  Layers,
   Megaphone,
   RotateCcw,
   ShieldCheck,
   Shirt,
   Sliders,
-  Wind,
   Wrench,
 } from 'lucide-react';
 import { GameState, Language, ReactorId, ZoneId } from '../types';
@@ -73,57 +69,50 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
     state.zones.SE3.genWindMW +
     state.zones.SE4.genWindMW;
 
-  const fcrNPct = Math.min(
-    100,
-    Math.round((Math.abs(reserves.fcrNActiveMW) / reserves.fcrNMaxMW) * 100)
-  );
-  const fcrDUpPct = Math.min(
-    100,
-    Math.round((reserves.fcrDUpActiveMW / reserves.fcrDUpMaxMW) * 100)
-  );
-  const fcrDDownPct = Math.min(
-    100,
-    Math.round((Math.abs(reserves.fcrDDownActiveMW) / reserves.fcrDDownMaxMW) * 100)
+  const fcrNRatio = Math.min(1, Math.abs(reserves.fcrNActiveMW) / Math.max(1, reserves.fcrNMaxMW));
+  const fcrDUpRatio = Math.min(1, reserves.fcrDUpActiveMW / Math.max(1, reserves.fcrDUpMaxMW));
+  const fcrDDownRatio = Math.min(
+    1,
+    Math.abs(reserves.fcrDDownActiveMW) / Math.max(1, reserves.fcrDDownMaxMW)
   );
   const afrrMaxRelevant =
     reserves.afrrActiveMW >= 0 ? reserves.afrrUpMaxMW : reserves.afrrDownMaxMW;
-  const afrrPct = Math.min(
-    100,
-    Math.round((Math.abs(reserves.afrrActiveMW) / Math.max(1, afrrMaxRelevant)) * 100)
-  );
+  const afrrRatio = Math.min(1, Math.abs(reserves.afrrActiveMW) / Math.max(1, afrrMaxRelevant));
   const mfrrTotal = reserves.mfrrTotalActiveMW;
   const quickTargetZone = state.culprit.culpritZone ?? selectedZone;
+  const fcrTotalMW =
+    reserves.fcrNActiveMW + reserves.fcrDUpActiveMW + reserves.fcrDDownActiveMW;
 
   return (
-    <div className="scada-panel rounded-xl p-2.5 h-full min-h-0 flex flex-col gap-2">
-      {/* 3 Clean Operator Tabs: Generation | SVK Reserves | Policy & Spin */}
-      <div className="grid grid-cols-3 gap-1 bg-slate-950/90 p-1 rounded-lg border border-slate-800 shrink-0">
+    <section className="desk-panel p-3 h-full min-h-0 flex flex-col gap-2">
+      {/* 3 Quiet Segmented Tabs: Generation | Reserves | Policy & PR */}
+      <div className="grid grid-cols-3 gap-1 bg-[#19191b] p-1 rounded-[10px] border border-white/[0.08] shrink-0">
         <button
           type="button"
           onClick={() => setLeftTab('gen')}
-          className={`py-1.5 px-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 ease-desk cursor-pointer ${
             leftTab === 'gen'
-              ? 'bg-sky-500/25 text-sky-200 border border-sky-400/60'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <Gauge className="w-3.5 h-3.5 shrink-0" />
+          <Gauge className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
           <span className="truncate">{lang === 'sv' ? 'Produktion' : 'Generation'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setLeftTab('reserves')}
-          className={`py-1.5 px-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 ease-desk cursor-pointer ${
             leftTab === 'reserves'
-              ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/60'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+          <ShieldCheck className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
           <span className="truncate">{lang === 'sv' ? 'Reserver' : 'Reserves'}</span>
           {Math.abs(reserves.totalActiveMW) > 40 && (
-            <span className="font-mono text-[9.5px] px-1 rounded bg-emerald-500/30 text-emerald-200">
+            <span className="font-mono text-[11px] text-[#eab308]">
               {reserves.totalActiveMW > 0 ? `+${reserves.totalActiveMW}` : reserves.totalActiveMW}
             </span>
           )}
@@ -132,36 +121,49 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
         <button
           type="button"
           onClick={() => setLeftTab('policy')}
-          className={`py-1.5 px-1.5 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 ease-desk cursor-pointer ${
             leftTab === 'policy'
-              ? 'bg-amber-500/25 text-amber-200 border border-amber-400/60'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <Sliders className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">{lang === 'sv' ? 'Knep & PR' : 'Policy & PR'}</span>
+          <Sliders className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+          <span className="truncate">{lang === 'sv' ? 'Styrmedel' : 'Policy & PR'}</span>
         </button>
       </div>
 
-      {/* Always-Accessible 1-Line Quick Reserve Summary & Instant mFRR Buttons (when not on Reserves tab) */}
+      {/* Persistent 1-Line Reserve Readout & Quick mFRR Triggers */}
       {leftTab !== 'reserves' && (
-        <div className="bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px] shrink-0">
+        <div className="desk-card px-3 py-2 flex items-center justify-between gap-2 text-xs shrink-0">
           <button
             type="button"
             onClick={() => setLeftTab('reserves')}
-            className="font-mono text-left text-slate-300 hover:text-emerald-300 transition truncate cursor-pointer"
-            title={lang === 'sv' ? 'Klicka för att öppna FCR/aFRR/mFRR-detaljer' : 'Click to open full FCR/aFRR/mFRR controls'}
+            className="font-mono text-[11px] text-left text-[#a1a1a6] hover:text-[#ededed] transition-colors duration-150 ease-desk truncate cursor-pointer"
+            title={
+              lang === 'sv'
+                ? 'Visa fullständiga FCR-, aFRR- och mFRR-reglage'
+                : 'Open full FCR, aFRR, and mFRR reserve controls'
+            }
           >
-            <span className="text-emerald-400 font-bold">FCR:</span>{' '}
-            {reserves.fcrNActiveMW + reserves.fcrDUpActiveMW + reserves.fcrDDownActiveMW} MW ·{' '}
-            <span className="text-sky-300 font-bold">aFRR:</span> {reserves.afrrActiveMW} ·{' '}
-            <span className="text-amber-300 font-bold">mFRR:</span> {mfrrTotal >= 0 ? `+${mfrrTotal}` : mfrrTotal}
+            <span className="text-[#85858b]">FCR</span>{' '}
+            <span className="text-[#ededed]">
+              {fcrTotalMW >= 0 ? `+${fcrTotalMW}` : fcrTotalMW}
+            </span>{' '}
+            · <span className="text-[#85858b]">aFRR</span>{' '}
+            <span className="text-[#ededed]">
+              {reserves.afrrActiveMW >= 0 ? `+${reserves.afrrActiveMW}` : reserves.afrrActiveMW}
+            </span>{' '}
+            · <span className="text-[#85858b]">mFRR</span>{' '}
+            <span className={mfrrTotal !== 0 ? 'text-[#eab308]' : 'text-[#ededed]'}>
+              {mfrrTotal >= 0 ? `+${mfrrTotal}` : mfrrTotal}
+            </span>
           </button>
-          <div className="flex items-center gap-1 font-mono shrink-0">
+
+          <div className="flex items-center gap-1 font-mono text-[11px] shrink-0">
             <button
               type="button"
               onClick={() => onAdjustMfrr(quickTargetZone, -200)}
-              className="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-700/70 hover:border-cyan-400 text-cyan-200 text-[9.5px] cursor-pointer"
+              className="h-6 px-2 rounded-[6px] bg-[#232325] border border-white/[0.1] hover:border-white/[0.22] active:scale-[0.98] text-[#ededed] transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
               title={`mFRR -200 MW (${quickTargetZone})`}
             >
               -200
@@ -169,7 +171,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
             <button
               type="button"
               onClick={() => onAdjustMfrr(quickTargetZone, 250)}
-              className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-600/70 hover:border-emerald-400 text-emerald-200 text-[9.5px] font-bold cursor-pointer"
+              className="h-6 px-2 rounded-[6px] bg-[#232325] border border-[#eab308]/40 hover:border-[#eab308] active:scale-[0.98] text-[#ededed] font-medium transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
               title={`mFRR +250 MW (${quickTargetZone})`}
             >
               +250 {quickTargetZone}
@@ -178,30 +180,33 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
         </div>
       )}
 
-      {/* SCROLLABLE BODY INSIDE FIXED 16:9 HEIGHT */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2.5">
+      {/* SCROLLABLE PANEL BODY */}
+      <div className="flex-1 min-h-0 overflow-y-auto desk-scroll pr-1 space-y-2">
         {/* TAB 1: GENERATION DISPATCH */}
         {leftTab === 'gen' && (
           <>
-            {/* Hydro & Wind Sliders */}
-            <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold uppercase tracking-wider text-sky-300">
-                  {lang === 'sv' ? 'Vatten- & Vindstyrning' : 'Hydro & Wind Throttle'}
+            {/* Hydro & Wind Faders */}
+            <div className="desk-card p-3 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#ededed]">
+                  {lang === 'sv' ? 'Vatten- och vindstyrning' : 'Hydro & wind dispatch'}
                 </span>
-                <span className="font-mono text-cyan-300 flex items-center gap-1">
-                  <Droplets className="w-3 h-3" />
-                  {lang === 'sv' ? 'Magasin:' : 'Reservoir:'} <strong>{state.hydroReservoirPct}%</strong>
+                <span className="font-mono text-[11px] text-[#a1a1a6]">
+                  {lang === 'sv' ? 'Magasin' : 'Reservoir'}{' '}
+                  <span className="text-[#ededed] font-medium">{state.hydroReservoirPct}%</span>
                 </span>
               </div>
 
-              <div>
-                <div className="flex justify-between text-[11px] mb-0.5">
-                  <span className="text-slate-200">
-                    {lang === 'sv' ? 'Norrlands Vattenkraft (SE1–SE2)' : 'Northern Hydro (SE1–SE2)'}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#a1a1a6] flex items-center gap-2">
+                    <span>
+                      {lang === 'sv' ? 'Vattenkraft norr (SE1–SE2)' : 'Northern hydro (SE1–SE2)'}
+                    </span>
+                    <kbd className="desk-keycap hidden xl:inline-flex">↑↓</kbd>
                   </span>
-                  <span className="font-mono text-sky-300 font-bold">
-                    {state.hydroThrottleNorth}% ({northHydroMW.toLocaleString()} MW)
+                  <span className="font-mono text-[#ededed] font-medium">
+                    {state.hydroThrottleNorth}% · {northHydroMW.toLocaleString()} MW
                   </span>
                 </div>
                 <input
@@ -210,17 +215,17 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   max={100}
                   value={state.hydroThrottleNorth}
                   onChange={(e) => onHydroNorth(Number(e.target.value))}
-                  className="w-full scada-slider"
+                  className="w-full desk-slider"
                 />
               </div>
 
-              <div>
-                <div className="flex justify-between text-[11px] mb-0.5">
-                  <span className="text-slate-200">
-                    {lang === 'sv' ? 'Sydsvensk Vattenkraft (SE3–SE4)' : 'Southern Hydro (SE3–SE4)'}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#a1a1a6]">
+                    {lang === 'sv' ? 'Vattenkraft syd (SE3–SE4)' : 'Southern hydro (SE3–SE4)'}
                   </span>
-                  <span className="font-mono text-sky-300 font-bold">
-                    {state.hydroThrottleSouth}% ({southHydroMW.toLocaleString()} MW)
+                  <span className="font-mono text-[#ededed] font-medium">
+                    {state.hydroThrottleSouth}% · {southHydroMW.toLocaleString()} MW
                   </span>
                 </div>
                 <input
@@ -229,18 +234,17 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   max={100}
                   value={state.hydroThrottleSouth}
                   onChange={(e) => onHydroSouth(Number(e.target.value))}
-                  className="w-full scada-slider"
+                  className="w-full desk-slider"
                 />
               </div>
 
-              <div>
-                <div className="flex justify-between text-[11px] mb-0.5">
-                  <span className="text-slate-300 flex items-center gap-1">
-                    <Wind className="w-3 h-3 text-teal-400" />
-                    {lang === 'sv' ? 'Spilla Vindkraft (Stormbroms)' : 'Wind Curtailment (Storm Brake)'}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#a1a1a6]">
+                    {lang === 'sv' ? 'Vindnedreglering (stormbroms)' : 'Wind curtailment'}
                   </span>
-                  <span className="font-mono text-teal-300">
-                    -{state.windCurtailmentPct}% ({totalWindMW.toLocaleString()} MW)
+                  <span className="font-mono text-[#ededed] font-medium">
+                    -{state.windCurtailmentPct}% · {totalWindMW.toLocaleString()} MW
                   </span>
                 </div>
                 <input
@@ -249,123 +253,152 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   max={65}
                   value={state.windCurtailmentPct}
                   onChange={(e) => onWindCurtail(Number(e.target.value))}
-                  className="w-full scada-slider amber-thumb"
+                  className="w-full desk-slider"
                 />
               </div>
             </div>
 
             {/* Nuclear Reactors (SE3) */}
-            <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
-              <div className="text-[10.5px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Atom className="w-3.5 h-3.5 text-sky-400" />
-                {lang === 'sv' ? 'Kärnkraft & Svängmassa (SE3)' : 'Nuclear Baseload & Inertia (SE3)'}
+            <div className="desk-card p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#ededed]">
+                  {lang === 'sv' ? 'Kärnkraft och svängmassa (SE3)' : 'Nuclear units & inertia (SE3)'}
+                </span>
+                <span className="font-mono text-[11px] text-[#85858b]">
+                  {
+                    (Object.keys(state.reactors) as ReactorId[]).filter(
+                      (id) => state.reactors[id].online && state.reactors[id].faultTicks === 0
+                    ).length
+                  }
+                  /3 {lang === 'sv' ? 'i drift' : 'online'}
+                </span>
               </div>
-              {(Object.keys(state.reactors) as ReactorId[]).map((rId) => {
-                const r = state.reactors[rId];
-                const isFaulted = r.faultTicks > 0;
-                return (
-                  <div
-                    key={rId}
-                    className="flex items-center justify-between bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <div className="font-semibold text-slate-100 text-[11.5px]">{r.name}</div>
-                      {isFaulted ? (
-                        <div className="text-[10px] text-rose-400 flex items-center gap-1 truncate">
-                          <Wrench className="w-3 h-3 shrink-0" />
-                          {r.faultReason?.[lang]} ({r.faultTicks}t)
-                        </div>
-                      ) : (
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {r.online
-                            ? `${r.capacityMW} MW · ${lang === 'sv' ? 'Svängmassa OK' : 'Inertia OK'}`
-                            : lang === 'sv'
-                              ? 'Manuellt avstängd'
-                              : 'Manually offline'}
-                        </div>
-                      )}
-                    </div>
 
-                    <button
-                      type="button"
-                      disabled={isFaulted}
-                      onClick={() => onToggleReactor(rId)}
-                      className={`px-2 py-0.5 rounded font-mono text-[10.5px] font-bold border transition shrink-0 cursor-pointer ${
-                        isFaulted
-                          ? 'bg-rose-950/60 text-rose-400 border-rose-700/60 cursor-not-allowed'
-                          : r.online
-                            ? 'bg-sky-500/20 text-sky-200 border-sky-400 hover:bg-sky-500/30'
-                            : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
-                      }`}
+              <div className="space-y-1">
+                {(Object.keys(state.reactors) as ReactorId[]).map((rId) => {
+                  const r = state.reactors[rId];
+                  const isFaulted = r.faultTicks > 0;
+                  const dotColor = isFaulted
+                    ? 'bg-[#f87171]'
+                    : r.online
+                      ? 'bg-[#4ade80]'
+                      : 'bg-[#85858b]';
+
+                  return (
+                    <div
+                      key={rId}
+                      className="h-12 flex items-center justify-between bg-[#141415] border border-white/[0.06] rounded-[8px] px-3 text-xs"
                     >
-                      {isFaulted
-                        ? lang === 'sv'
-                          ? 'REPARERAS'
-                          : 'REPAIR'
-                        : r.online
+                      <div className="flex items-center gap-2 min-w-0 pr-2">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#ededed] truncate">{r.name}</div>
+                          {isFaulted ? (
+                            <div className="text-[11px] text-[#f87171] flex items-center gap-2 truncate">
+                              <Wrench className="w-4 h-4 stroke-[1.5] shrink-0" />
+                              <span className="truncate">
+                                {r.faultReason?.[lang]} ({r.faultTicks}t)
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-[#85858b] font-mono">
+                              {r.online
+                                ? `${r.capacityMW} MW · ${
+                                    lang === 'sv' ? 'Faskopplad' : 'Synchronized'
+                                  }`
+                                : lang === 'sv'
+                                  ? 'Manuellt frånslagen'
+                                  : 'Manually disconnected'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isFaulted}
+                        onClick={() => onToggleReactor(rId)}
+                        className={`h-7 px-3 rounded-[6px] font-mono text-[11px] font-medium border transition-[transform,background-color,border-color] duration-150 ease-desk shrink-0 cursor-pointer active:scale-[0.98] ${
+                          isFaulted
+                            ? 'bg-[#f87171]/10 text-[#f87171] border-[#f87171]/30 cursor-not-allowed'
+                            : r.online
+                              ? 'bg-[#232325] text-[#ededed] border-white/[0.16] hover:border-white/[0.28]'
+                              : 'bg-[#19191b] text-[#85858b] border-white/[0.08] hover:text-[#ededed]'
+                        }`}
+                      >
+                        {isFaulted
                           ? lang === 'sv'
-                            ? 'I DRIFT'
-                            : 'ONLINE'
-                          : lang === 'sv'
-                            ? 'AV'
-                            : 'OFF'}
-                    </button>
-                  </div>
-                );
-              })}
+                            ? 'Reparation'
+                            : 'Repair'
+                          : r.online
+                            ? lang === 'sv'
+                              ? 'I drift'
+                              : 'Online'
+                            : lang === 'sv'
+                              ? 'Från'
+                              : 'Off'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Karlshamnsverket Guarded Heavy Oil Button */}
+            {/* Karlshamnsverket Heavy-Oil Reserve Switch (Tactile, no hue gradient or neon glow) */}
             <button
               type="button"
               onClick={onToggleKarlshamn}
-              className={`w-full rounded-xl p-2.5 border text-left transition flex items-center justify-between cursor-pointer ${
+              className={`w-full rounded-[10px] p-3 border text-left transition-[transform,background-color,border-color] duration-150 ease-desk active:scale-[0.99] flex items-center justify-between gap-3 cursor-pointer ${
                 state.karlshamnActive
-                  ? 'bg-gradient-to-r from-orange-950 via-rose-950 to-orange-950 border-orange-400 shadow-[0_0_16px_rgba(249,115,22,0.28)]'
-                  : 'bg-slate-900/90 border-slate-700 hover:border-orange-500/70'
+                  ? 'bg-[#232325] border-[#eab308]/60'
+                  : 'bg-[#19191b] border-white/[0.08] hover:border-white/[0.18]'
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0 pr-2">
+              <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`p-1.5 rounded-lg shrink-0 ${
+                  className={`w-8 h-8 rounded-[8px] border flex items-center justify-center shrink-0 ${
                     state.karlshamnActive
-                      ? 'bg-orange-500 text-slate-950 animate-pulse'
-                      : 'bg-slate-800 text-orange-400'
+                      ? 'bg-[#eab308]/15 border-[#eab308]/45 text-[#eab308]'
+                      : 'bg-[#141415] border-white/[0.08] text-[#85858b]'
                   }`}
                 >
-                  <Flame className="w-4 h-4" />
+                  <Flame className="w-4 h-4 stroke-[1.5]" />
                 </div>
+
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <span className="truncate">KARLSHAMNSVERKET (SE4)</span>
-                    <span className="text-[10px] font-mono px-1.5 bg-orange-500/20 text-orange-300 rounded shrink-0">
+                  <div className="text-xs font-medium text-[#ededed] flex items-center gap-2">
+                    <span className="truncate">Karlshamnsverket · SE4</span>
+                    <span className="font-mono text-[11px] text-[#eab308] shrink-0">
                       +{660 + state.upgradeMods.karlshamnBonusMW} MW
                     </span>
+                    <kbd className="desk-keycap hidden sm:inline-flex">K</kbd>
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">
+                  <div className="text-[11px] text-[#a1a1a6] truncate mt-0.5">
                     {state.karlshamnActive
                       ? lang === 'sv'
-                        ? `ELDAR OLJA! (${(state.oilBurnedLiters / 1000).toFixed(0)}k L · -0,18 Mdr/t)`
-                        : `BURNING OIL! (${(state.oilBurnedLiters / 1000).toFixed(0)}k L · -0.18 Mdr/t)`
+                        ? `Eldar tjockolja · ${(state.oilBurnedLiters / 1000).toFixed(0)}k L (-0,18 Mdr/t)`
+                        : `Burning heavy oil · ${(state.oilBurnedLiters / 1000).toFixed(0)}k L (-0.18 Mdr/t)`
                       : lang === 'sv'
-                        ? 'Sveriges stolta tjockoljereserv i Blekinge'
-                        : "Sweden's proud heavy-oil emergency reserve"}
+                        ? 'Sveriges oljeeldade effektreserv i Blekinge'
+                        : 'Blekinge heavy-oil thermal peak reserve'}
                   </div>
                 </div>
               </div>
 
               <span
-                className={`font-mono text-[11px] font-bold px-2 py-1 rounded shrink-0 ${
-                  state.karlshamnActive ? 'bg-orange-400 text-slate-950' : 'bg-slate-800 text-slate-300'
+                className={`h-7 px-3 rounded-[6px] font-mono text-[11px] font-medium flex items-center shrink-0 ${
+                  state.karlshamnActive
+                    ? 'bg-[#eab308] text-[#0f0f10]'
+                    : 'bg-[#232325] text-[#a1a1a6] border border-white/[0.1]'
                 }`}
               >
                 {state.karlshamnActive
                   ? lang === 'sv'
-                    ? 'PÅ'
-                    : 'ON'
+                    ? 'Aktiv'
+                    : 'Active'
                   : lang === 'sv'
-                    ? 'STARTA'
-                    : 'IGNITE'}
+                    ? 'Starta'
+                    : 'Ignite'}
               </span>
             </button>
           </>
@@ -373,132 +406,157 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
 
         {/* TAB 2: OFFICIAL SVK 2026 RESERVES (FCR-N, FCR-D, aFRR, mFRR) */}
         {leftTab === 'reserves' && (
-          <div className="space-y-2.5">
-            <div className="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-bold uppercase text-emerald-300">
+          <div className="space-y-2">
+            <div className="desk-card p-3 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#ededed]">
                   {lang === 'sv'
-                    ? '1. Automatisk Frekvenshållning (FCR)'
-                    : '1. Auto Frequency Containment (FCR)'}
+                    ? 'Automatisk frekvenshållning (FCR & aFRR)'
+                    : 'Automatic containment (FCR & aFRR)'}
                 </span>
-                <span className="text-[9.5px] font-mono text-slate-400">SVK 2026 (37.75%)</span>
+                <span className="font-mono text-[11px] text-[#85858b]">SVK 2026</span>
               </div>
 
               {/* FCR-N */}
-              <div className="space-y-0.5">
-                <div className="flex justify-between font-mono text-[10.5px]">
-                  <span className="text-slate-200">
-                    FCR-N <span className="text-slate-400">(49.9–50.1 Hz · ±{reserves.fcrNMaxMW} MW)</span>
+              <div className="space-y-1">
+                <div className="flex justify-between font-mono text-[11px]">
+                  <span className="text-[#a1a1a6]">
+                    FCR-N <span className="text-[#85858b]">(49.9–50.1 Hz · ±{reserves.fcrNMaxMW})</span>
                   </span>
-                  <span className={fcrNPct > 88 ? 'text-amber-300 font-bold' : 'text-emerald-300'}>
-                    {reserves.fcrNActiveMW >= 0 ? `+${reserves.fcrNActiveMW}` : reserves.fcrNActiveMW} MW
+                  <span className={fcrNRatio > 0.88 ? 'text-[#eab308] font-medium' : 'text-[#ededed]'}>
+                    {reserves.fcrNActiveMW >= 0
+                      ? `+${reserves.fcrNActiveMW}`
+                      : reserves.fcrNActiveMW}{' '}
+                    MW
                   </span>
                 </div>
-                <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div className="h-1.5 bg-[#232325] rounded-[3px] overflow-hidden">
                   <div
-                    className={`h-full transition-all ${fcrNPct > 88 ? 'bg-amber-400' : 'bg-emerald-400'}`}
-                    style={{ width: `${fcrNPct}%` }}
+                    className={`h-full w-full origin-left transition-transform duration-200 ease-desk ${
+                      fcrNRatio > 0.88 ? 'bg-[#eab308]' : 'bg-[#4ade80]'
+                    }`}
+                    style={{ transform: `scaleX(${fcrNRatio})` }}
                   />
                 </div>
               </div>
 
               {/* FCR-D Up & Down */}
-              <div className="grid grid-cols-2 gap-2 text-[10.5px]">
-                <div className="bg-slate-950/80 border border-slate-800 rounded p-2">
-                  <div className="flex justify-between font-mono">
-                    <span className="text-slate-300 font-semibold">
-                      {lang === 'sv' ? 'FCR-D Upp' : 'FCR-D Up'}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="bg-[#141415] border border-white/[0.06] rounded-[8px] p-2 space-y-1">
+                  <div className="flex justify-between font-mono text-[11px]">
+                    <span className="text-[#a1a1a6]">
+                      {lang === 'sv' ? 'FCR-D upp' : 'FCR-D up'}
                     </span>
-                    <span className={fcrDUpPct > 80 ? 'text-rose-400 font-bold' : 'text-amber-300'}>
+                    <span
+                      className={
+                        fcrDUpRatio > 0.8 ? 'text-[#f87171] font-medium' : 'text-[#ededed]'
+                      }
+                    >
                       +{reserves.fcrDUpActiveMW}/{reserves.fcrDUpMaxMW}
                     </span>
                   </div>
-                  <div className="text-[9px] text-slate-500 mb-1">49.9 → 49.5 Hz</div>
-                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="text-[11px] font-mono text-[#85858b]">49.9 → 49.5 Hz</div>
+                  <div className="h-1.5 bg-[#232325] rounded-[3px] overflow-hidden">
                     <div
-                      className={`h-full ${fcrDUpPct > 80 ? 'bg-rose-500' : 'bg-amber-400'}`}
-                      style={{ width: `${fcrDUpPct}%` }}
+                      className={`h-full w-full origin-left transition-transform duration-200 ease-desk ${
+                        fcrDUpRatio > 0.8 ? 'bg-[#f87171]' : 'bg-[#eab308]'
+                      }`}
+                      style={{ transform: `scaleX(${fcrDUpRatio})` }}
                     />
                   </div>
                 </div>
 
-                <div className="bg-slate-950/80 border border-slate-800 rounded p-2">
-                  <div className="flex justify-between font-mono">
-                    <span className="text-slate-300 font-semibold">
-                      {lang === 'sv' ? 'FCR-D Ned' : 'FCR-D Down'}
+                <div className="bg-[#141415] border border-white/[0.06] rounded-[8px] p-2 space-y-1">
+                  <div className="flex justify-between font-mono text-[11px]">
+                    <span className="text-[#a1a1a6]">
+                      {lang === 'sv' ? 'FCR-D ned' : 'FCR-D down'}
                     </span>
-                    <span className={fcrDDownPct > 80 ? 'text-rose-400 font-bold' : 'text-cyan-300'}>
+                    <span
+                      className={
+                        fcrDDownRatio > 0.8 ? 'text-[#f87171] font-medium' : 'text-[#ededed]'
+                      }
+                    >
                       {reserves.fcrDDownActiveMW}/-{reserves.fcrDDownMaxMW}
                     </span>
                   </div>
-                  <div className="text-[9px] text-slate-500 mb-1">50.1 → 50.5 Hz</div>
-                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="text-[11px] font-mono text-[#85858b]">50.1 → 50.5 Hz</div>
+                  <div className="h-1.5 bg-[#232325] rounded-[3px] overflow-hidden">
                     <div
-                      className={`h-full ${fcrDDownPct > 80 ? 'bg-rose-500' : 'bg-cyan-400'}`}
-                      style={{ width: `${fcrDDownPct}%` }}
+                      className={`h-full w-full origin-left transition-transform duration-200 ease-desk ${
+                        fcrDDownRatio > 0.8 ? 'bg-[#f87171]' : 'bg-[#38bdf8]'
+                      }`}
+                      style={{ transform: `scaleX(${fcrDDownRatio})` }}
                     />
                   </div>
                 </div>
               </div>
 
               {/* aFRR */}
-              <div className="bg-slate-950/80 border border-slate-800 rounded p-2 space-y-1">
-                <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="font-mono text-sky-200 font-semibold">
+              <div className="bg-[#141415] border border-white/[0.06] rounded-[8px] p-2 space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="text-[#a1a1a6]">
                     aFRR{' '}
-                    <span className="text-slate-400 font-normal">
-                      (+{reserves.afrrUpMaxMW}/-{reserves.afrrDownMaxMW} MW ·{' '}
-                      {state.nordicPicassoPool ? 'PICASSO' : lang === 'sv' ? 'SE Bas' : 'SE Base'})
+                    <span className="text-[#85858b]">
+                      (+{reserves.afrrUpMaxMW}/-{reserves.afrrDownMaxMW} ·{' '}
+                      {state.nordicPicassoPool ? 'PICASSO' : 'SE'})
                     </span>
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-bold text-sky-300">
-                      {reserves.afrrActiveMW >= 0 ? `+${reserves.afrrActiveMW}` : reserves.afrrActiveMW} MW
+                  <div className="flex items-center gap-2">
+                    <span className="text-[#ededed] font-medium">
+                      {reserves.afrrActiveMW >= 0
+                        ? `+${reserves.afrrActiveMW}`
+                        : reserves.afrrActiveMW}{' '}
+                      MW
                     </span>
                     <button
                       type="button"
                       onClick={onToggleAfrr}
-                      className={`px-1.5 py-0.5 rounded font-mono text-[9.5px] font-bold border cursor-pointer ${
+                      className={`h-6 px-2 rounded-[4px] font-mono text-[11px] border transition-colors duration-150 ease-desk cursor-pointer ${
                         reserves.afrrEnabled
-                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                          : 'bg-slate-800 border-slate-700 text-slate-400'
+                          ? 'bg-[#232325] border-white/[0.18] text-[#ededed]'
+                          : 'bg-[#19191b] border-white/[0.08] text-[#85858b]'
                       }`}
                     >
-                      {reserves.afrrEnabled ? 'AUTO' : 'OFF'}
+                      {reserves.afrrEnabled ? 'Auto' : 'Off'}
                     </button>
                   </div>
                 </div>
-                <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div className="h-full bg-sky-400 transition-all" style={{ width: `${afrrPct}%` }} />
+                <div className="h-1.5 bg-[#232325] rounded-[3px] overflow-hidden">
+                  <div
+                    className="h-full w-full bg-[#a1a1a6] origin-left transition-transform duration-200 ease-desk"
+                    style={{ transform: `scaleX(${afrrRatio})` }}
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Manual mFRR */}
-            <div className="bg-slate-900/85 border border-amber-500/45 rounded-lg p-2.5 space-y-2">
+            {/* Manual mFRR (MARI) */}
+            <div className="desk-card p-3 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold text-amber-300 flex items-center gap-1">
-                    <Layers className="w-3.5 h-3.5" />
-                    {lang === 'sv' ? '2. Manuellt mFRR-Avrop (MARI)' : '2. Manual mFRR Dispatch (MARI)'}
+                  <div className="text-xs font-medium text-[#ededed]">
+                    {lang === 'sv' ? 'Manuellt mFRR-avrop (MARI)' : 'Manual mFRR dispatch (MARI)'}
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
-                    +{reserves.mfrrUpMaxMW} MW {lang === 'sv' ? 'Upp' : 'Up'} / -{reserves.mfrrDownMaxMW} MW{' '}
-                    {lang === 'sv' ? 'Ned' : 'Down'}
+                  <div className="text-[11px] text-[#85858b] font-mono mt-0.5">
+                    +{reserves.mfrrUpMaxMW} / -{reserves.mfrrDownMaxMW} MW
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-bold text-amber-200">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-mono text-xs font-medium ${
+                      mfrrTotal !== 0 ? 'text-[#eab308]' : 'text-[#ededed]'
+                    }`}
+                  >
                     {mfrrTotal >= 0 ? `+${mfrrTotal}` : mfrrTotal} MW
                   </span>
                   {mfrrTotal !== 0 && (
                     <button
                       type="button"
                       onClick={onResetMfrr}
-                      className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-                      title={lang === 'sv' ? 'Nollställ mFRR' : 'Reset mFRR'}
+                      className="h-7 w-7 rounded-[6px] bg-[#232325] border border-white/[0.1] hover:border-white/[0.22] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center transition-colors duration-150 ease-desk cursor-pointer"
+                      title={lang === 'sv' ? 'Nollställ mFRR (0)' : 'Reset mFRR (0)'}
                     >
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="w-4 h-4 stroke-[1.5]" />
                     </button>
                   )}
                 </div>
@@ -508,22 +566,22 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                 {(['SE1', 'SE2', 'SE3', 'SE4'] as ZoneId[]).map((zId) => {
                   const zVal = reserves.mfrrByZone[zId];
                   const isSel = selectedZone === zId;
-                  const isCulprit = state.culprit.culpritZone === zId;
+                  const isCulprit = state.culprit.active && state.culprit.culpritZone === zId;
                   return (
                     <button
                       key={zId}
                       type="button"
                       onClick={() => onSelectZone(zId)}
-                      className={`py-1 rounded border font-mono text-[10px] transition cursor-pointer ${
+                      className={`py-1 rounded-[6px] border font-mono text-[11px] transition-colors duration-150 ease-desk cursor-pointer ${
                         isSel
-                          ? 'bg-amber-500/25 border-amber-400 text-white font-bold'
+                          ? 'bg-[#232325] border-[#eab308]/70 text-[#ededed] font-medium'
                           : isCulprit
-                            ? 'bg-rose-950/60 border-rose-400 text-rose-200 animate-pulse'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                            ? 'bg-[#f87171]/12 border-[#f87171]/45 text-[#ededed]'
+                            : 'bg-[#141415] border-white/[0.06] text-[#a1a1a6] hover:text-[#ededed]'
                       }`}
                     >
                       <div>{zId}</div>
-                      <div className={zVal !== 0 ? 'text-amber-300 font-bold' : 'text-slate-500'}>
+                      <div className={zVal !== 0 ? 'text-[#eab308]' : 'text-[#85858b]'}>
                         {zVal >= 0 ? `+${zVal}` : zVal}
                       </div>
                     </button>
@@ -531,12 +589,12 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-4 gap-1 font-mono text-[10.5px]">
+              <div className="grid grid-cols-4 gap-1 font-mono text-xs">
                 <button
                   type="button"
                   disabled={mfrrTotal <= -reserves.mfrrDownMaxMW}
                   onClick={() => onAdjustMfrr(selectedZone, -300)}
-                  className="py-1.5 rounded bg-cyan-950/70 border border-cyan-600/60 hover:border-cyan-400 disabled:opacity-35 text-cyan-200 font-bold cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[#232325] border border-white/[0.1] hover:border-white/[0.24] active:scale-[0.98] disabled:opacity-35 text-[#ededed] transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
                 >
                   -300
                 </button>
@@ -544,7 +602,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   type="button"
                   disabled={mfrrTotal <= -reserves.mfrrDownMaxMW}
                   onClick={() => onAdjustMfrr(selectedZone, -150)}
-                  className="py-1.5 rounded bg-cyan-950/50 border border-cyan-700/50 hover:border-cyan-400 disabled:opacity-35 text-cyan-200 cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[#141415] border border-white/[0.08] hover:border-white/[0.22] active:scale-[0.98] disabled:opacity-35 text-[#a1a1a6] hover:text-[#ededed] transition-[transform,border-color,color] duration-150 ease-desk cursor-pointer"
                 >
                   -150
                 </button>
@@ -552,7 +610,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   type="button"
                   disabled={mfrrTotal >= reserves.mfrrUpMaxMW}
                   onClick={() => onAdjustMfrr(selectedZone, 150)}
-                  className="py-1.5 rounded bg-emerald-950/50 border border-emerald-700/50 hover:border-emerald-400 disabled:opacity-35 text-emerald-200 cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[#141415] border border-white/[0.08] hover:border-white/[0.22] active:scale-[0.98] disabled:opacity-35 text-[#a1a1a6] hover:text-[#ededed] transition-[transform,border-color,color] duration-150 ease-desk cursor-pointer"
                 >
                   +150
                 </button>
@@ -560,7 +618,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   type="button"
                   disabled={mfrrTotal >= reserves.mfrrUpMaxMW}
                   onClick={() => onAdjustMfrr(selectedZone, 350)}
-                  className="py-1.5 rounded bg-emerald-950/80 border border-emerald-500/70 hover:border-emerald-300 disabled:opacity-35 text-emerald-200 font-bold cursor-pointer"
+                  className="h-8 rounded-[6px] bg-[#232325] border border-[#eab308]/40 hover:border-[#eab308] active:scale-[0.98] disabled:opacity-35 text-[#ededed] font-medium transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
                 >
                   +350
                 </button>
@@ -572,98 +630,112 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
         {/* TAB 3: MARKET INTERVENTIONS & POLITICAL SPIN */}
         {leftTab === 'policy' && (
           <div className="space-y-2">
-            <div className="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
-              {lang === 'sv' ? 'Marknads- & Nätknep' : 'Market & Grid Interventions'}
+            <div className="text-xs font-medium text-[#a1a1a6] px-1">
+              {lang === 'sv' ? 'Marknads- och nätåtgärder' : 'Market & grid interventions'}
             </div>
 
             <button
               type="button"
               onClick={onToggleFlowBased}
-              className={`w-full flex items-center justify-between p-2 rounded-lg border text-left text-xs transition cursor-pointer ${
+              className={`w-full flex items-center justify-between p-3 rounded-[10px] border text-left text-xs transition-colors duration-150 ease-desk cursor-pointer ${
                 state.flowBasedActive
-                  ? 'bg-fuchsia-950/30 border-fuchsia-500/60 text-fuchsia-100'
-                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                  ? 'bg-[#232325] border-[#eab308]/50 text-[#ededed]'
+                  : 'bg-[#19191b] border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.18] hover:text-[#ededed]'
               }`}
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Cpu className="w-4 h-4 text-fuchsia-400 shrink-0" />
-                <div>
-                  <div className="font-semibold">
-                    {lang === 'sv' ? 'Flödesbaserad Algoritm' : 'EU Flow-Based Matrix'}
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Cpu className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
+                    {lang === 'sv' ? 'Flödesbaserad kapacitetsmodell' : 'EU flow-based matrix'}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[11px] text-[#85858b] truncate">
                     {lang === 'sv'
-                      ? '+15% nätkapacitet, risk för baklängesflöde!'
-                      : '+15% wire capacity, risks non-intuitive backflows!'}
+                      ? '+15% överföring, risk för baklängesflöde'
+                      : '+15% transfer limit, non-intuitive flow risk'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold shrink-0">
-                {state.flowBasedActive ? (lang === 'sv' ? 'AKTIV' : 'ON') : 'NTC'}
+              <span className="font-mono text-[11px] font-medium text-[#ededed] shrink-0">
+                {state.flowBasedActive ? (lang === 'sv' ? 'Aktiv' : 'Active') : 'NTC'}
               </span>
             </button>
 
             <button
               type="button"
               onClick={onToggleGermanThrottle}
-              className={`w-full flex items-center justify-between p-2 rounded-lg border text-left text-xs transition cursor-pointer ${
+              className={`w-full flex items-center justify-between p-3 rounded-[10px] border text-left text-xs transition-colors duration-150 ease-desk cursor-pointer ${
                 state.germanCableThrottle
-                  ? 'bg-amber-950/50 border-amber-400 text-amber-100'
-                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                  ? 'bg-[#232325] border-[#eab308]/50 text-[#ededed]'
+                  : 'bg-[#19191b] border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.18] hover:text-[#ededed]'
               }`}
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Cable className="w-4 h-4 text-amber-400 shrink-0" />
-                <div>
-                  <div className="font-semibold">
-                    {lang === 'sv' ? '"Tekniskt Underhåll" Utlandskablar' : '"Fake Maintenance" on Export Cables'}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Cable className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
                     {lang === 'sv'
-                      ? 'Stryper sydexport -75% & räddar SE4-pris. Retar EU!'
-                      : 'Cuts southern exports -75% & lowers SE4 price. Angers EU!'}
+                      ? '"Tekniskt underhåll" på utlandskablar'
+                      : '"Technical maintenance" on export cables'}
+                  </div>
+                  <div className="text-[11px] text-[#85858b] truncate">
+                    {lang === 'sv'
+                      ? 'Sänker sydexport -75%, ökar EU-trycket'
+                      : 'Cuts southern exports -75%, raises EU fury'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold shrink-0">
+              <span
+                className={`font-mono text-[11px] font-medium shrink-0 ${
+                  state.germanCableThrottle ? 'text-[#eab308]' : 'text-[#85858b]'
+                }`}
+              >
                 {state.germanCableThrottle
                   ? lang === 'sv'
-                    ? 'STRYPT'
-                    : 'CAPPED'
+                    ? 'Strypt'
+                    : 'Capped'
                   : lang === 'sv'
-                    ? 'ÖPPEN'
-                    : 'OPEN'}
+                    ? 'Öppen'
+                    : 'Open'}
               </span>
             </button>
 
             <button
               type="button"
               onClick={onToggleKvartspris}
-              className={`w-full flex items-center justify-between p-2 rounded-lg border text-left text-xs transition cursor-pointer ${
+              className={`w-full flex items-center justify-between p-3 rounded-[10px] border text-left text-xs transition-colors duration-150 ease-desk cursor-pointer ${
                 state.kvartsprisShockActive
-                  ? 'bg-cyan-950/50 border-cyan-400 text-cyan-100'
-                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                  ? 'bg-[#232325] border-[#eab308]/50 text-[#ededed]'
+                  : 'bg-[#19191b] border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.18] hover:text-[#ededed]'
               }`}
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Gauge className="w-4 h-4 text-cyan-400 shrink-0" />
-                <div>
-                  <div className="font-semibold">
-                    {lang === 'sv' ? 'Chockhöj Effektavgift & Kvartspris' : 'Punitive 15-Min Peak Tariff Surge'}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Gauge className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
                     {lang === 'sv'
-                      ? '-14% hushållslast direkt, sänker Folkets Tålamod'
-                      : '-14% household load immediately, hurts Public Approval'}
+                      ? 'Höjd effektavgift & kvartspris'
+                      : '15-minute peak tariff surge'}
+                  </div>
+                  <div className="text-[11px] text-[#85858b] truncate">
+                    {lang === 'sv'
+                      ? '-14% hushållslast direkt, tär på tålamodet'
+                      : '-14% household load, erodes public approval'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold shrink-0">
+              <span
+                className={`font-mono text-[11px] font-medium shrink-0 ${
+                  state.kvartsprisShockActive ? 'text-[#eab308]' : 'text-[#85858b]'
+                }`}
+              >
                 {state.kvartsprisShockActive
                   ? lang === 'sv'
-                    ? 'CHOCK'
-                    : 'SURGE'
-                  : 'NORM'}
+                    ? 'Påslag'
+                    : 'Surge'
+                  : lang === 'sv'
+                    ? 'Normal'
+                    : 'Base'}
               </span>
             </button>
 
@@ -671,38 +743,39 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
               type="button"
               disabled={state.bottleneckMdr < 10 || state.elstodCooldownTicks > 0}
               onClick={onPayElstod}
-              className="w-full flex items-center justify-between p-2 rounded-lg border bg-emerald-950/30 border-emerald-600/50 hover:border-emerald-400 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between p-3 rounded-[10px] border bg-[#19191b] border-white/[0.08] hover:border-white/[0.2] active:scale-[0.99] disabled:opacity-40 text-left text-xs transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Banknote className="w-4 h-4 text-emerald-400 shrink-0" />
-                <div>
-                  <div className="font-semibold text-emerald-200">
-                    {lang === 'sv' ? 'Hemligstämplat Elstöd (+16% Folket)' : 'Classified Elstöd Handout (+16% Public)'}
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Banknote className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
+                    {lang === 'sv'
+                      ? 'Hemligstämplat elstöd (+16% folket)'
+                      : 'Classified Elstöd payout (+16% public)'}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[11px] text-[#85858b] truncate">
                     {state.elstodCooldownTicks > 0
                       ? lang === 'sv'
-                        ? `Försäkringskassan handlägger (${state.elstodCooldownTicks}t kvar)`
-                        : `Försäkringskassan processing (${state.elstodCooldownTicks}t left)`
+                        ? `Försäkringskassan handlägger (${state.elstodCooldownTicks}t)`
+                        : `Försäkringskassan processing (${state.elstodCooldownTicks}t)`
                       : lang === 'sv'
-                        ? 'Hemligt i 20 år hos Försäkringskassan'
+                        ? 'Sekretessbelagt i 20 år'
                         : 'Classified for 20 years'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold text-emerald-300 shrink-0">
+              <span className="font-mono text-[11px] font-medium text-[#eab308] shrink-0">
                 {state.elstodCooldownTicks > 0 ? `${state.elstodCooldownTicks}t` : '-10 Mdr'}
               </span>
             </button>
 
-            {/* Political Spin Soundboard */}
-            <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-pink-300 flex items-center gap-1">
-                <Megaphone className="w-3 h-3" />
-                {lang === 'sv' ? 'Ministerns Pressrum' : 'Political Spin Desk'}
+            {/* Political Spin Desk */}
+            <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between px-1">
+              <span className="text-xs font-medium text-[#a1a1a6]">
+                {lang === 'sv' ? 'Ministerns pressrum' : 'Political spin desk'}
               </span>
               {state.spinCooldownTicks > 0 && (
-                <span className="font-mono text-[10px] text-slate-400">
+                <span className="font-mono text-[11px] text-[#85858b]">
                   {state.spinCooldownTicks}t
                 </span>
               )}
@@ -712,64 +785,76 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
               type="button"
               disabled={state.spinCooldownTicks > 0 || state.woolSavingsTicks > 0}
               onClick={onWoolCampaign}
-              className="w-full flex items-center justify-between p-2 rounded-lg border bg-slate-900/75 border-slate-800 hover:border-pink-400/70 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between p-3 rounded-[10px] border bg-[#19191b] border-white/[0.08] hover:border-white/[0.2] active:scale-[0.99] disabled:opacity-40 text-left text-xs transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Shirt className="w-4 h-4 text-pink-400 shrink-0" />
-                <div>
-                  <div className="font-semibold text-slate-100">
-                    {lang === 'sv' ? 'Ullunderställ & Dammsugar-kampanj' : 'Wool Long-Johns & Snowy Vacuum Op'}
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Shirt className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
+                    {lang === 'sv'
+                      ? 'Ullunderställ & dammsugarkampanj'
+                      : 'Wool long-johns & snowy vacuum op'}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {lang === 'sv' ? '-7% hushållslast i 12t (risk för memes!)' : '-7% load for 12t (meme risk!)'}
+                  <div className="text-[11px] text-[#85858b] truncate">
+                    {lang === 'sv'
+                      ? '-7% hushållslast i 12t, viss memerisk'
+                      : '-7% load for 12t, 45% meme-backfire risk'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold text-pink-300 shrink-0">-7%</span>
+              <span className="font-mono text-[11px] font-medium text-[#ededed] shrink-0">-7%</span>
             </button>
 
             <button
               type="button"
               disabled={state.spinCooldownTicks > 0}
               onClick={onPoliticalBlame}
-              className="w-full flex items-center justify-between p-2 rounded-lg border bg-slate-900/75 border-slate-800 hover:border-pink-400/70 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between p-3 rounded-[10px] border bg-[#19191b] border-white/[0.08] hover:border-white/[0.2] active:scale-[0.99] disabled:opacity-40 text-left text-xs transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Megaphone className="w-4 h-4 text-amber-300 shrink-0" />
-                <div>
-                  <div className="font-semibold text-slate-100">
-                    {lang === 'sv' ? 'Skyll på "Putinpriser" / "Rödgröna röran"' : 'TV Blame-Roulette (Falukorv Debate)'}
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Megaphone className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
+                    {lang === 'sv'
+                      ? 'Skyll på Putinpriser & förra regeringen'
+                      : 'Prime-time blame roulette (falukorv debate)'}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {lang === 'sv' ? '0 MW ny el, +5% Folkets Tålamod' : '0 MW electricity, +5% Public Approval'}
+                  <div className="text-[11px] text-[#85858b] truncate">
+                    {lang === 'sv'
+                      ? '0 MW ny el, +5% tålamod hos folket'
+                      : '0 MW added capacity, +5% public approval'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold text-emerald-300 shrink-0">+5%</span>
+              <span className="font-mono text-[11px] font-medium text-[#4ade80] shrink-0">+5%</span>
             </button>
 
             <button
               type="button"
               disabled={state.spinCooldownTicks > 0 || state.bottleneckMdr < 1.5}
               onClick={onCoffeeMoneyElstod}
-              className="w-full flex items-center justify-between p-2 rounded-lg border bg-slate-900/75 border-slate-800 hover:border-amber-400/70 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+              className="w-full flex items-center justify-between p-3 rounded-[10px] border bg-[#19191b] border-white/[0.08] hover:border-white/[0.2] active:scale-[0.99] disabled:opacity-40 text-left text-xs transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
             >
-              <div className="flex items-center gap-2 pr-2">
-                <Coffee className="w-4 h-4 text-amber-400 shrink-0" />
-                <div>
-                  <div className="font-semibold text-slate-100">
-                    {lang === 'sv' ? '14,50 kr Elstöd ("Inte kaffepengar!")' : '14.50 SEK Elstöd ("Hardly Coffee Money!")'}
+              <div className="flex items-center gap-3 pr-2 min-w-0">
+                <Coffee className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-medium text-[#ededed] truncate">
+                    {lang === 'sv'
+                      ? '14,50 kr elstöd ("inte kaffepengar")'
+                      : '14.50 SEK micro-Elstöd ("hardly coffee money")'}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {lang === 'sv' ? '-1,5 Mdr kr → +4% Tålamod' : '-1.5 Mdr SEK → +4% Approval'}
+                  <div className="text-[11px] text-[#85858b] truncate">
+                    {lang === 'sv' ? '-1,5 Mdr kr för +4% tålamod' : '-1.5 Mdr SEK for +4% approval'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold text-amber-300 shrink-0">-1.5 Mdr</span>
+              <span className="font-mono text-[11px] font-medium text-[#eab308] shrink-0">
+                -1.5 Mdr
+              </span>
             </button>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 };

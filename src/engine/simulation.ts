@@ -202,51 +202,51 @@ function buildCulpritDiagnosis(
   if (pullingDown) {
     if (activeEv && activeEv.zonalDemandAddMW[culpritZone] >= 350) {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): ${activeEv.emoji} ${activeEv.title.en} surging demand in ${culpritZone} — pulling frequency DOWN!`,
-        sv: `${culpritZone} (${extremeVal} MW): ${activeEv.emoji} ${activeEv.title.sv} pressar upp lasten i ${culpritZone} och drar NER frekvensen!`,
+        en: `${culpritZone} (${extremeVal} MW) · ${activeEv.title.en} surging load in ${culpritZone}, pulling frequency down`,
+        sv: `${culpritZone} (${extremeVal} MW) · ${activeEv.title.sv} pressar upp lasten i ${culpritZone} och drar ner frekvensen`,
       };
     } else if (activeEv && activeEv.id === 'freezing_rain_icing') {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): 🧊 Iced-over wind turbine blades in ${culpritZone} cutting generation — pulling frequency DOWN!`,
-        sv: `${culpritZone} (${extremeVal} MW): 🧊 Nedisade vindkraftsblad i ${culpritZone} sänker produktionen och drar NER frekvensen!`,
+        en: `${culpritZone} (${extremeVal} MW) · Iced-over wind turbine blades in ${culpritZone} cutting generation, pulling frequency down`,
+        sv: `${culpritZone} (${extremeVal} MW) · Nedisade vindkraftsblad i ${culpritZone} sänker produktionen och drar ner frekvensen`,
       };
     } else if (culpritZone === 'SE3' && anyReactorDown) {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): Nuclear reactor outage + central demand deficit is pulling frequency DOWN! Call mFRR Up in SE3 or Nordic Mothandel.`,
-        sv: `${culpritZone} (${extremeVal} MW): Kärnkraftsbortfall & hög förbrukning i Mellansverige drar NER frekvensen! Ropa av mFRR Upp i SE3 eller kör Mothandel.`,
+        en: `${culpritZone} (${extremeVal} MW) · Nuclear outage + central deficit pulling frequency down — dispatch mFRR Up in SE3 or countertrade`,
+        sv: `${culpritZone} (${extremeVal} MW) · Kärnkraftsbortfall och hög last i SE3 drar ner frekvensen — ropa av mFRR Upp eller kör mothandel`,
       };
     } else if (culpritZone === 'SE4' && z.externalNetMW < -950) {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): Heavy HVDC exports (DE/PL/LT/DK) & weak southern wind draining Skåne — pulling frequency DOWN!`,
-        sv: `${culpritZone} (${extremeVal} MW): Stort exportsug på utlandskablarna (DE/PL/LT/DK) & effektunderskott i söder drar NER frekvensen!`,
+        en: `${culpritZone} (${extremeVal} MW) · Heavy HVDC exports (DE/PL/LT/DK) & low southern wind pulling frequency down`,
+        sv: `${culpritZone} (${extremeVal} MW) · Hög export på utlandskablarna (DE/PL/LT/DK) och underskott i söder drar ner frekvensen`,
       };
     } else if (z.addedIndustrialMW >= 800) {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): Hungry new datacenters/green-steel load in ${culpritZone} outpacing generation — pulling frequency DOWN!`,
-        sv: `${culpritZone} (${extremeVal} MW): Nya elslukande serverhallar/industrier i ${culpritZone} drar NER systemfrekvensen!`,
+        en: `${culpritZone} (${extremeVal} MW) · New datacenter and green-steel load in ${culpritZone} outpacing generation`,
+        sv: `${culpritZone} (${extremeVal} MW) · Nya serverhallar och industrilast i ${culpritZone} drar ner systemfrekvensen`,
       };
     } else if (culpritZone === 'SE1' || culpritZone === 'SE2') {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): Low northern wind / throttled hydro in ${culpritZone} reducing supply — pulling frequency DOWN!`,
-        sv: `${culpritZone} (${extremeVal} MW): Låg vind- eller neddragen vattenkraft i ${culpritZone} ger effektunderskott som drar NER frekvensen!`,
+        en: `${culpritZone} (${extremeVal} MW) · Low northern wind or throttled hydro in ${culpritZone} pulling frequency down`,
+        sv: `${culpritZone} (${extremeVal} MW) · Låg vind eller neddragen vattenkraft i ${culpritZone} ger underskott och drar ner frekvensen`,
       };
     } else {
       explanation = {
-        en: `${culpritZone} (${extremeVal} MW): Winter heating surge & local generation deficit in ${culpritZone} pulling frequency DOWN!`,
-        sv: `${culpritZone} (${extremeVal} MW): Värmepumpstopp och lokalt effektunderskott i ${culpritZone} drar NER frekvensen!`,
+        en: `${culpritZone} (${extremeVal} MW) · Winter heating surge and local deficit in ${culpritZone} pulling frequency down`,
+        sv: `${culpritZone} (${extremeVal} MW) · Värmepumpstopp och lokalt effektunderskott i ${culpritZone} drar ner frekvensen`,
       };
     }
   } else {
     // Pushing frequency UP (> 50.00 Hz)
     if (activeEv && activeEv.id === 'spring_solar_shock' && z.genSolarMW > 300) {
       explanation = {
-        en: `${culpritZone} (+${extremeVal} MW): ☀️ Uncontrolled villa solar roofs in ${culpritZone} dumping power — pushing frequency UP!`,
-        sv: `${culpritZone} (+${extremeVal} MW): ☀️ 250 000 solcellstak i ${culpritZone} vräker ut solel och trycker UPP frekvensen!`,
+        en: `${culpritZone} (+${extremeVal} MW) · Uncontrolled rooftop solar in ${culpritZone} dumping power, pushing frequency up`,
+        sv: `${culpritZone} (+${extremeVal} MW) · 250 000 solcellstak i ${culpritZone} matar in överskott och trycker upp frekvensen`,
       };
     } else if (activeEv && activeEv.id === 'kalle_anka_lull') {
       explanation = {
-        en: `${culpritZone} (+${extremeVal} MW): 📺 Everyone in ${culpritZone} stopped cooking to watch Kalle Anka — temporary surplus pushing Hz UP!`,
-        sv: `${culpritZone} (+${extremeVal} MW): 📺 Alla i ${culpritZone} sitter i soffan till Kalle Anka — tillfälligt överskott trycker UPP Hz!`,
+        en: `${culpritZone} (+${extremeVal} MW) · Households in ${culpritZone} paused cooking for Kalle Anka — surplus pushing frequency up`,
+        sv: `${culpritZone} (+${extremeVal} MW) · Hushållen i ${culpritZone} sitter bänkade vid Kalle Anka — tillfälligt överskott trycker upp Hz`,
       };
     } else if (
       state.weatherId === 'atlantic_storm' ||
@@ -254,18 +254,18 @@ function buildCulpritDiagnosis(
       z.genWindMW > z.windMaxMW * 0.72
     ) {
       explanation = {
-        en: `${culpritZone} (+${extremeVal} MW): Gale-force wind power surge in ${culpritZone} pushing frequency UP! Curtail wind, lower hydro, or call mFRR Down.`,
-        sv: `${culpritZone} (+${extremeVal} MW): Vindkraftsstorm i ${culpritZone} trycker UPP frekvensen över 50 Hz! Spilla vind, sänk vattenkraft eller ropa av mFRR Ned.`,
+        en: `${culpritZone} (+${extremeVal} MW) · Gale-force wind surge in ${culpritZone} pushing frequency up — curtail wind, lower hydro, or call mFRR Down`,
+        sv: `${culpritZone} (+${extremeVal} MW) · Vindkraftsstorm i ${culpritZone} trycker upp frekvensen — spilla vind, sänk vattenkraft eller ropa av mFRR Ned`,
       };
     } else if (z.brownout) {
       explanation = {
-        en: `${culpritZone} (+${extremeVal} MW): Active MFK load-shedding in ${culpritZone} created a power surplus pushing frequency UP!`,
-        sv: `${culpritZone} (+${extremeVal} MW): Frånkopplad last (MFK) i ${culpritZone} skapar effektöverskott som trycker UPP frekvensen!`,
+        en: `${culpritZone} (+${extremeVal} MW) · Active MFK load-shedding in ${culpritZone} creating a power surplus`,
+        sv: `${culpritZone} (+${extremeVal} MW) · Frånkopplad last (MFK) i ${culpritZone} skapar effektöverskott som trycker upp frekvensen`,
       };
     } else {
       explanation = {
-        en: `${culpritZone} (+${extremeVal} MW): Excess hydro / mFRR dispatch in ${culpritZone} pushing frequency UP above 50.00 Hz!`,
-        sv: `${culpritZone} (+${extremeVal} MW): Överproduktion / högt mFRR-pådrag i ${culpritZone} trycker UPP frekvensen över 50,00 Hz!`,
+        en: `${culpritZone} (+${extremeVal} MW) · Excess hydro or mFRR dispatch in ${culpritZone} pushing frequency above 50.00 Hz`,
+        sv: `${culpritZone} (+${extremeVal} MW) · Överproduktion eller högt mFRR-pådrag i ${culpritZone} trycker upp frekvensen över 50,00 Hz`,
       };
     }
   }
@@ -476,12 +476,12 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     statusNote:
       state.nordBaltSeveredTicks > 0
         ? {
-            en: `⚓ CABLE SEVERED BY ANCHOR! Repair ship splicing (${state.nordBaltSeveredTicks} ticks left).`,
-            sv: `⚓ AVSLITEN AV FARTYGSANKARE! Kabelskepp skarvar (${state.nordBaltSeveredTicks} tick kvar).`,
+            en: `Cable severed by ship anchor — repair vessel splicing (${state.nordBaltSeveredTicks}t left)`,
+            sv: `Avsliten av fartygsankare — kabelskepp skarvar (${state.nordBaltSeveredTicks}t kvar)`,
           }
         : {
-            en: 'Synchronized with Continental Europe; relies on Nybro HVDC link.',
-            sv: 'Baltikum synkat med Kontinentaleuropa; hög last på Nybro-kabeln.',
+            en: 'Synchronized with Continental Europe via Nybro HVDC link',
+            sv: 'Baltikum synkat med Kontinentaleuropa via Nybro-kabeln',
           },
   };
 
@@ -1007,8 +1007,8 @@ export function stepSimulation(prev: GameState): GameState {
         s.tick,
         def.category === 'extreme_weather' ? 'SMHI RIKSLARM' : 'SVT / RIKSKALENDERN',
         {
-          en: `${def.emoji} ${def.title.en} — ${def.tagline.en}`,
-          sv: `${def.emoji} ${def.title.sv} — ${def.tagline.sv}`,
+          en: `${def.title.en} — ${def.tagline.en}`,
+          sv: `${def.title.sv} — ${def.tagline.sv}`,
         },
         def.category === 'christmas' || def.category === 'extreme_weather' ? 'crisis' : 'warn'
       );
@@ -1031,8 +1031,8 @@ export function stepSimulation(prev: GameState): GameState {
           s.tick,
           'SVT / SMHI LIVE',
           {
-            en: `${def.emoji} ${def.title.en} — ${def.tagline.en}`,
-            sv: `${def.emoji} ${def.title.sv} — ${def.tagline.sv}`,
+            en: `${def.title.en} — ${def.tagline.en}`,
+            sv: `${def.title.sv} — ${def.tagline.sv}`,
           },
           'warn'
         );
