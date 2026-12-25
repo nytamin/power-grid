@@ -38,57 +38,57 @@ export const WEATHER_PROFILES: Record<WeatherId, WeatherProfile> = {
     id: 'atlantic_storm',
     name: { en: 'Storm "Gudrun Jr" (Wind Surplus!)', sv: 'Höststormen "Gudrun Jr" (Minuspriser!)' },
     description: {
-      en: 'Gale-force winds! Wind turbines spin at 94% and Denmark dumps surplus wind across Öresund.',
-      sv: 'Orkanbyar! Vindkraften vräker ut el till minuspris och Danmark trycker in vindöverskott över Öresund.',
+      en: 'Gale-force winds! Wind turbines surge toward 75% — watch over-frequency (>50.25 Hz) and negative prices!',
+      sv: 'Orkanbyar! Vindkraften vräker ut el till minuspris — se upp för överfrekvens (>50,25 Hz)!',
     },
     tempC: { SE1: 2, SE2: 5, SE3: 9, SE4: 11 },
-    windFactor: { SE1: 0.88, SE2: 0.94, SE3: 0.90, SE4: 0.95 },
-    demandMultiplier: 0.96,
+    windFactor: { SE1: 0.70, SE2: 0.75, SE3: 0.72, SE4: 0.76 },
+    demandMultiplier: 0.98,
     euPriceOre: 18,
-    continentalPullFactor: 0.15,
-    nordicBalanceBiasMW: { NO: 350, FI: -200, DK: 550 },
+    continentalPullFactor: 0.68,
+    nordicBalanceBiasMW: { NO: 120, FI: -680, DK: 220 },
   },
   polar_cold: {
     id: 'polar_cold',
     name: { en: 'Siberian Cold Front', sv: 'Sibirisk Köldknäpp' },
     description: {
-      en: 'Heat pumps across Mälardalen, Finland, and Skåne scream for mercy. Demand jumps sharply.',
-      sv: 'Värmepumparna i hela Norden jobbar på maxvarv. Förbrukningen och exporten österut rusar.',
+      en: 'Heat pumps across Mälardalen, Finland, and Skåne work overtime while municipal CHP ramps up.',
+      sv: 'Värmepumparna i hela Norden jobbar för högtryck medan kraftvärmeverken går för fullt.',
     },
     tempC: { SE1: -19, SE2: -14, SE3: -9, SE4: -5 },
-    windFactor: { SE1: 0.36, SE2: 0.34, SE3: 0.30, SE4: 0.32 },
-    demandMultiplier: 1.18,
+    windFactor: { SE1: 0.39, SE2: 0.37, SE3: 0.34, SE4: 0.36 },
+    demandMultiplier: 1.12,
     euPriceOre: 310,
-    continentalPullFactor: 0.78,
-    nordicBalanceBiasMW: { NO: 150, FI: -850, DK: -250 },
+    continentalPullFactor: 0.68,
+    nordicBalanceBiasMW: { NO: 340, FI: -520, DK: -140 },
   },
   christmas_peak: {
     id: 'christmas_peak',
     name: { en: 'Christmas Ham & Sauna Peak', sv: 'Julskinke- & Bastutoppen' },
     description: {
-      en: '3.8 million ovens, saunas, and EV chargers turn on at 15:00 sharp during Donald Duck.',
-      sv: '3,8 miljoner ugnar, bastuaggregat och elbilsladdare slås på exakt kl 15:00 till Kalle Anka.',
+      en: '3.8 million ovens, saunas, and EV chargers warm up across snowy Sweden.',
+      sv: '3,8 miljoner ugnar, bastuaggregat och elbilsladdare värms upp i vintermörkret.',
     },
     tempC: { SE1: -22, SE2: -15, SE3: -8, SE4: -4 },
-    windFactor: { SE1: 0.28, SE2: 0.26, SE3: 0.24, SE4: 0.26 },
-    demandMultiplier: 1.25,
+    windFactor: { SE1: 0.33, SE2: 0.31, SE3: 0.29, SE4: 0.31 },
+    demandMultiplier: 1.16,
     euPriceOre: 380,
-    continentalPullFactor: 0.82,
-    nordicBalanceBiasMW: { NO: 100, FI: -950, DK: -300 },
+    continentalPullFactor: 0.72,
+    nordicBalanceBiasMW: { NO: 380, FI: -580, DK: -180 },
   },
   dunkelflaute: {
     id: 'dunkelflaute',
-    name: { en: 'DUNKELFLAUTE (0.3 m/s & Pitch Dark)', sv: 'DUNKELFLAUTE (Vindstilla & Smällkallt)' },
+    name: { en: 'DUNKELFLAUTE (0.4 m/s & Pitch Dark)', sv: 'DUNKELFLAUTE (Vindstilla & Smällkallt)' },
     description: {
-      en: 'Zero wind from Kiruna to Munich. Baltic, Polish & German HVDC cables pull 100% southward from SE4!',
-      sv: '0,3 m/s vind från Kiruna till München. Tysklands-, Polens- & Litauenkablarna suger SE4 helt torrt!',
+      en: 'Calm freezing ridge from Kiruna to Munich! Continental cables pull hard from SE4 while Norwegian hydro assists.',
+      sv: 'Iskallt högtryck från Kiruna till München! Kontinentalkablarna suger ut SE4 medan norsk vattenkraft stöttar.',
     },
     tempC: { SE1: -28, SE2: -21, SE3: -14, SE4: -10 },
-    windFactor: { SE1: 0.08, SE2: 0.07, SE3: 0.06, SE4: 0.07 },
-    demandMultiplier: 1.30,
+    windFactor: { SE1: 0.13, SE2: 0.11, SE3: 0.10, SE4: 0.11 },
+    demandMultiplier: 1.20,
     euPriceOre: 920,
-    continentalPullFactor: 1.0,
-    nordicBalanceBiasMW: { NO: 200, FI: -900, DK: -550 },
+    continentalPullFactor: 0.85,
+    nordicBalanceBiasMW: { NO: 520, FI: -540, DK: -260 },
   },
   continental_crisis: {
     id: 'continental_crisis',
@@ -98,11 +98,11 @@ export const WEATHER_PROFILES: Record<WeatherId, WeatherProfile> = {
       sv: 'Kallfronten biter sig fast samtidigt som Bryssel övervakar varje megawatt på utlandskablarna.',
     },
     tempC: { SE1: -23, SE2: -17, SE3: -11, SE4: -7 },
-    windFactor: { SE1: 0.19, SE2: 0.18, SE3: 0.16, SE4: 0.17 },
-    demandMultiplier: 1.24,
+    windFactor: { SE1: 0.23, SE2: 0.22, SE3: 0.20, SE4: 0.21 },
+    demandMultiplier: 1.16,
     euPriceOre: 740,
-    continentalPullFactor: 0.95,
-    nordicBalanceBiasMW: { NO: 180, FI: -750, DK: -400 },
+    continentalPullFactor: 0.80,
+    nordicBalanceBiasMW: { NO: 440, FI: -480, DK: -200 },
   },
 };
 
@@ -2306,6 +2306,415 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
     ],
   },
 };
+
+// Situational (State-Triggered!) Dilemmas — only fire when gameplay reaches extreme conditions!
+export const SITUATIONAL_DILEMMAS: Record<string, CrisisDilemma> = {
+  vault_hoard_scrooge: {
+    id: 'vault_hoard_scrooge',
+    sender: {
+      en: 'NATIONAL AUDIT SCANDAL · Riksrevisionen & Kvällspressen',
+      sv: 'GRANSKNINGSLARM · Riksrevisionen & Aftonbladet Special',
+    },
+    title: {
+      en: 'Tabloids Photoshop SVK Chief as Scrooge McDuck on a 90-Billion-SEK Pile!',
+      sv: 'SVK-chefen fotomontage som Joakim von Anka på ert 90-miljardersberg!',
+    },
+    body: {
+      en: 'You have hoarded over 90 billion SEK in bottleneck fees while southern households pay sky-high electricity prices! Angry protesters with pitchforks and heat-pump bills have surrounded Sundbyberg HQ!',
+      sv: 'Ni har lagt över 90 miljarder kronor på hög i Sundbyberg samtidigt som elpriserna svider i söder! Rasande villaägare med högafflar och elräkningar omringar kontrollrummet!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Declare Emergency Grid-Fee Holiday for Households (-14 Mdr SEK)',
+          sv: 'Inför omedelbar "Nätavgiftsfri Vintermånad" (-14 Mdr kr)',
+        },
+        tooltip: {
+          en: '-14 Mdr SEK → +20% Public Approval!',
+          sv: '-14 Mdr kr → +20% Folkets Tålamod direkt!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 14).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 20),
+          logHeadline: {
+            outlet: 'SVT NYHETER',
+            severity: 'good',
+            text: {
+              en: 'VAULT DOORS OPENED: Svenska kraftnät returns 14 billion SEK of hoarded bottleneck fees to cheer freezing citizens!',
+              sv: 'VALVET ÖPPNAT: Svenska kraftnät delar ut 14 miljarder ur kassavalvet — jubel i stugorna!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Bolt the Vault Shut & Claim "EU Rules Forbid Spending It!"',
+          sv: 'Lås kassavalvet & skyll på att "EU-regler förbjuder utdelning!"',
+        },
+        tooltip: {
+          en: 'Keep every krona, but -16% Public Approval!',
+          sv: 'Behåll alla miljarderna, men -16% Folkets Tålamod!',
+        },
+        effect: (s) => ({
+          publicApproval: Math.max(0, s.publicApproval - 16),
+          logHeadline: {
+            outlet: 'AFTONBLADET CHOCK',
+            severity: 'crisis',
+            text: {
+              en: 'SCROOGE IN SUNDBYBERG: SVK refuses to touch 90-billion-SEK hoard while Malmö eats cold beans!',
+              sv: 'JOAKIM VON ANKA I SUNDBYBERG: SVK vägrar röra 90-miljardershögen — folkstorm i hela landet!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  reservoir_low_volvo240: {
+    id: 'reservoir_low_volvo240',
+    sender: {
+      en: 'HYDROLOGICAL EMERGENCY · Suorva Dam, Luleälven (SE1)',
+      sv: 'MAGASINSKRIS · Suorvadammen i Luleälven (SE1)',
+    },
+    title: {
+      en: 'Reservoirs So Empty a Sunken 1986 Volvo 240 Appeared on the Lakebed!',
+      sv: 'Magasinen så tomma att en sjunken Volvo 240 från 1986 tittade fram på botten!',
+    },
+    body: {
+      en: 'Heavy hydro dispatch has drained Sweden\'s water reservoirs below 26% before spring snowmelt! If reservoirs drop under 12%, northern hydro turbines will cavitate and lose power!',
+      sv: 'Hårt vattenkraftsuttag har tömt Sveriges magasin under 26% långt före vårfloden! Går magasinen under 12% tappar älvarna fallhöjd och effekt! (Volvon startade dock direkt med startkablar.)',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Buy Emergency Norwegian Mountain Water Swap From Statnett (-5.5 Mdr)',
+          sv: 'Köp akut norskt fjällvatten-byte med Statnett (-5,5 Mdr kr)',
+        },
+        tooltip: {
+          en: '-5.5 Mdr SEK → Restores +12% Hydro Reservoirs immediately!',
+          sv: '-5,5 Mdr kr → Fyller/sparar in +12% i Vattenmagasinen direkt!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 5.5).toFixed(2))),
+          hydroReservoirPct: Math.min(100, Number((s.hydroReservoirPct + 12).toFixed(1))),
+          logHeadline: {
+            outlet: 'DAGENS INDUSTRI',
+            severity: 'good',
+            text: {
+              en: 'NORWEGIAN HYDRO RESCUE: Statnett shoulders peak load so Luleälven reservoirs recover +12% (1986 Volvo 240 towed ashore, still runs!).',
+              sv: 'NORSK VATTENHJÄLP: Statnett avlastar älvarna (+12% magasin) — den upphittade Volvo 240:n från 1986 startade på första försöket!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Order Mandatory Industrial Curtailment in SE1 & SE2 (-350 MW load)',
+          sv: 'Tvinga basindustrin i Norrland att dra ner (-350 MW last, -8% Tålamod)',
+        },
+        tooltip: {
+          en: 'Cuts SE1/SE2 demand by 350 MW so you can lower hydro throttle, -8% Public Approval',
+          sv: 'Sänker industrilasten i SE1/SE2 med 350 MW så du kan spara vatten, -8% Tålamod',
+        },
+        effect: (s) => ({
+          publicApproval: Math.max(0, s.publicApproval - 8),
+          upgradeMods: {
+            ...s.upgradeMods,
+            demandDeltaByZone: {
+              ...s.upgradeMods.demandDeltaByZone,
+              SE1: s.upgradeMods.demandDeltaByZone.SE1 - 200,
+              SE2: s.upgradeMods.demandDeltaByZone.SE2 - 150,
+            },
+          },
+          logHeadline: {
+            outlet: 'NORRAN',
+            severity: 'warn',
+            text: {
+              en: 'EMPTY RIVERS IN NORTH: Northern factories forced to power down smelters to save remaining hydro water.',
+              sv: 'SINANDE ÄLVAR: Norrländska industrier tvingas strypa driften för att rädda sista vattnet i dammarna!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  karlshamn_oil_armada: {
+    id: 'karlshamn_oil_armada',
+    sender: {
+      en: 'HARBOR BLOCKADE & CNN LIVE · Karlshamnsverket Pier (SE4)',
+      sv: 'HAMNBLOCKAD & VÄRLDSPRESS · Oljehamnen i Karlshamn (SE4)',
+    },
+    title: {
+      en: '700,000+ Liters of Heavy Oil Burned — CNN Calls Blekinge "Nordic Mordor"!',
+      sv: 'Över 700 000 liter tjockolja eldad — CNN kallar Blekinge "Nordens Mordor"!',
+    },
+    body: {
+      en: 'Karlshamnsverket\'s smokestack has belched so much bunker-oil soot this winter that 40 protesters in kayaks and three foreign TV crews are outside the oil pier asking about Sweden\'s "fossil-free superpower" brochure!',
+      sv: 'Karlshamnsverket har eldat så mycket tjockolja i vinter att 40 aktivister i kajak och tre utländska TV-team står vid piren och viftar med broschyren om "fossilfria föregångslandet Sverige"!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Rebrand Heavy Bunker Oil as "Vintage Bio-Dinosaur Smoothie" (-3.0 Mdr PR)',
+          sv: 'Döp om tjockoljan till "Lagrad Ekologisk Dinosaurie-Smoothie" (-3,0 Mdr PR)',
+        },
+        tooltip: {
+          en: '-3.0 Mdr SEK PR consultants, keep Karlshamnsverket running, +4% Approval',
+          sv: '-3,0 Mdr kr till PR-byrå på Stureplan, verket kan köra vidare (+4% Tålamod)',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 3.0).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 4),
+          logHeadline: {
+            outlet: 'RESUMÉ / PR-BRANSCHEN',
+            severity: 'info',
+            text: {
+              en: 'GENIUS REBRAND: Stureplan PR agency renames heavy bunker oil "Pre-Historic Circular Carbon" — CNN nods approvingly!',
+              sv: 'PR-KUPPEN I KARLSHAMN: Tjockoljan omdöpt till "Förhistorisk Cirkulär Kolväte-energi" — TV-teamen åker hem!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Promise Green Shame & Shut Down Karlshamnsverket Right Now',
+          sv: 'Skäms inför kamerorna och stäng av Karlshamnsverket direkt',
+        },
+        tooltip: {
+          en: 'Turns Karlshamnsverket OFF (-660 MW in SE4!), +9% Public Approval',
+          sv: 'Stänger av Karlshamnsverket direkt (tappar 660+ MW i SE4!), +9% Tålamod',
+        },
+        effect: (s) => ({
+          karlshamnActive: false,
+          publicApproval: Math.min(100, s.publicApproval + 9),
+          logHeadline: {
+            outlet: 'SVT BLEKINGE',
+            severity: 'good',
+            text: {
+              en: 'BLUE SKY OVER KARLSHAMN: SVK shuts down oil boilers on live CNN — watch SE4 balance closely!',
+              sv: 'BLÅ HIMMEL ÖVER BLEKINGE: SVK släckte oljepannorna i direktsändning — håll koll på SE4-balansen!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  price_divide_tractor_blockade: {
+    id: 'price_divide_tractor_blockade',
+    sender: {
+      en: 'SOUTHERN REVOLT · E6 Highway at Hallandsåsen (SE4)',
+      sv: 'SKÅNSKA ELUPPRORET · E6:an vid Hallandsåsen (SE4)',
+    },
+    title: {
+      en: '400 Skåne Tractors Blockade E6 Over Absurd SE1 vs SE4 Price Gap!',
+      sv: '400 skånska traktorer spärrar E6:an i protest mot extrema prisklyftan!',
+    },
+    body: {
+      en: 'Spot prices in SE4 are currently over 420 öre/kWh higher than in SE1! Southern farmers and bakeries demand immediate domestic countertrading or threaten to saw down the bidding-zone sign at the Småland border!',
+      sv: 'Elpriset i SE4 är över 420 öre/kWh dyrare än i Luleå! Skånska bönder och bagerier kräver omedelbar inhemsk mothandel eller hotar att såga ner elområdesskylten vid Smålandsgränsen!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Fund Emergency SE4 Countertrade & Bakery Rebate (-6.0 Mdr SEK)',
+          sv: 'Sätt in akut SE4-mothandel & bageristöd (-6,0 Mdr kr)',
+        },
+        tooltip: {
+          en: '-6.0 Mdr SEK → +12% Public Approval & +300 MW local biogas/CHP relief in SE4!',
+          sv: '-6,0 Mdr kr → +12% Folkets Tålamod & -300 MW avlastad nätlast i SE4!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 6.0).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 12),
+          upgradeMods: {
+            ...s.upgradeMods,
+            demandDeltaByZone: {
+              ...s.upgradeMods.demandDeltaByZone,
+              SE4: s.upgradeMods.demandDeltaByZone.SE4 - 300,
+            },
+          },
+          logHeadline: {
+            outlet: 'SKÅNSKA DAGBLADET',
+            severity: 'good',
+            text: {
+              en: 'TRACTOR CONVOY CLEARS E6: SVK dispatches 6 billion SEK southern relief package to calm SE4 fury!',
+              sv: 'TRAKTORERNA RULLAR HEM: SVK skickar 6 miljarder i akut skånskt el- och bageristöd!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Tell Skåne "Bidding Zones Are Sacred Market Signals!"',
+          sv: 'Svara kallt att "Prisskillnader är en viktig marknadssignal!"',
+        },
+        tooltip: {
+          en: 'Free & pleases EU economists (-6% EU Fury), but -15% Public Approval!',
+          sv: 'Gratis & glädjer EU-ekonomer (-6% EU-vrede), men -15% Folkets Tålamod!',
+        },
+        effect: (s) => ({
+          euFury: Math.max(0, s.euFury - 6),
+          publicApproval: Math.max(0, s.publicApproval - 15),
+          logHeadline: {
+            outlet: 'KVÄLLSPOSTEN',
+            severity: 'crisis',
+            text: {
+              en: 'TONE-DEAF IN SUNDBYBERG: SVK lectures freezing Malmö families on "optimal marginal price signals" (-15% Approval)!',
+              sv: 'IS-KALLT SVAR FRÅN SUNDBYBERG: SVK föreläser om "effektiva prissignaler" medan skåningarna fryser (-15% Tålamod)!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  acer_arlanda_raid_warning: {
+    id: 'acer_arlanda_raid_warning',
+    sender: {
+      en: 'RED ALERT · EU ACER Compliance Squad Landing at Arlanda!',
+      sv: 'RÖTT LARM · EU:s Marknadsinspektörer Landade Precis på Arlanda!',
+    },
+    title: {
+      en: 'EU Fury Over 72%! ACER Auditors Are in a Taxi Heading to Sundbyberg!',
+      sv: 'EU-vreden över 72%! ACER-inspektörerna sitter i en taxi mot Sundbyberg!',
+    },
+    body: {
+      en: 'Brussels has had enough of your export-cable shenanigans! If EU Fury reaches 100%, the European Commission takes over Svenska kraftnät! Quick — they are stuck in Essingeleden traffic for 10 minutes!',
+      sv: 'Bryssel har fått nog av ert smygstrypande på utlandskablarna! Vid 100% EU-vrede tvångsförvaltas SVK! Snabbt — deras taxi sitter fast på Essingeleden i tio minuter!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Re-Open Export Cables, Join PICASSO & Pay Settlement (-6.5 Mdr)',
+          sv: 'Öppna kablarna, slå på PICASSO & betala förlikning (-6,5 Mdr kr)',
+        },
+        tooltip: {
+          en: '-6.5 Mdr SEK, un-throttles German cable, enables PICASSO & drops EU Fury by -32%!',
+          sv: '-6,5 Mdr kr, öppnar kontinentalkablarna, aktiverar PICASSO och sänker EU-vreden med -32%!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 6.5).toFixed(2))),
+          germanCableThrottle: false,
+          nordicPicassoPool: true,
+          euFury: Math.max(0, s.euFury - 32),
+          logHeadline: {
+            outlet: 'EUROPAPORTALEN',
+            severity: 'good',
+            text: {
+              en: 'LAST-MINUTE TRUCE ON ESSINGELEDEN: SVK re-opens export cables and settles with Brussels (-32% EU Fury).',
+              sv: 'FRED PÅ ESSINGELEDEN: SVK öppnade utlandskablarna fem minuter innan EU-revisorerna klev in i lobbyn!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Hide the Cable-Maintenance Logs in the Sundbyberg Sauna! (50/50 Gamble)',
+          sv: 'Göm kabelprotokollen under aggregatet i kontorsbastun! (50/50 Chansning)',
+        },
+        tooltip: {
+          en: 'Free! 50% chance inspectors find nothing (-22% EU Fury), 50% chance smoke alarm goes off (+16% EU Fury)!',
+          sv: 'Gratis! 50% chans att de inte hittar ett spår (-22% EU-vrede), 50% chans att brandlarmet går (+16% EU-vrede)!',
+        },
+        effect: (s) => {
+          const gotAway = Math.random() < 0.5;
+          return {
+            euFury: clamp(s.euFury + (gotAway ? -22 : 16), 0, 100),
+            logHeadline: gotAway
+              ? {
+                  outlet: 'DAGENS JURIDIK',
+                  severity: 'good',
+                  text: {
+                    en: 'CLEAN DESK IN SUNDBYBERG: ACER inspectors find zero evidence after "mysterious sauna steam incident" (-22% EU Fury)!',
+                    sv: 'INGA BEVIS FUNNA: EU-inspektörerna kammade noll i Sundbyberg (-22% EU-vrede)!',
+                  },
+                }
+              : {
+                  outlet: 'EXPRESSEN',
+                  severity: 'crisis',
+                  text: {
+                    en: 'CAUGHT RED-HANDED: Sprinklers drench SVK sauna full of singed German-cable maintenance binders (+16% EU Fury)!',
+                    sv: 'TAGNA PÅ BAR GÄRNING: Brandlarmet avslöjade svedda Tysklandskabel-pärmar i SVK:s bastu (+16% EU-vrede)!',
+                  },
+                },
+          };
+        },
+      },
+    ],
+  },
+
+  minuspris_bastu_bonanza: {
+    id: 'minuspris_bastu_bonanza',
+    sender: {
+      en: 'OVER-FREQUENCY ALERT · Nord Pool Negative Spot Prices (>50.28 Hz)',
+      sv: 'ÖVERFREKVENSLARM · Minuspriser på Nord Pool (>50,28 Hz)',
+    },
+    title: {
+      en: 'Grid Over 50.28 Hz! Should We Pay Citizens to Turn On Every Waffle Iron?',
+      sv: 'Nätet över 50,28 Hz! Ska vi betala folket för att slå på alla våffeljärn?',
+    },
+    body: {
+      en: 'Too much wind and solar power is pushing grid frequency dangerously high! Wind producers are paying consumers to take electricity, while FCR-D Down (-528 MW) is working overtime!',
+      sv: 'Vind- och solöverskottet trycker upp frekvensen mot farliga nivåer! FCR-D Ned (-528 MW) går på högvarv för att rädda transformatorerna!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Broadcast "National Waffle & Sauna Hour!" (+6% Approval, absorbs surplus)',
+          sv: 'Utlys "Nationella Våffel- & Bastutimmen!" (+6% Tålamod, dämpar överskott)',
+        },
+        tooltip: {
+          en: 'Auto-feathers 25% wind turbines & cheers timpris customers (+6% Approval)!',
+          sv: 'Spiller automatiskt 25% vindkraft & glädjer timpriskunderna (+6% Tålamod)!',
+        },
+        effect: (s) => ({
+          windCurtailmentPct: Math.max(s.windCurtailmentPct, 25),
+          publicApproval: Math.min(100, s.publicApproval + 6),
+          logHeadline: {
+            outlet: 'SVT MORGONSTUDION',
+            severity: 'good',
+            text: {
+              en: 'WAFFLE SOLIDARITY: Swedes bake 9 million waffles at minus-price to help Sundbyberg pull frequency back to 50.00 Hz!',
+              sv: 'VÅFFEL-SOLIDARITET: Svenskarna gräddar 9 miljoner våfflor på minuspris för att hjälpa SVK sänka frekvensen!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Dump Surplus Megawatts Free to Statnett & Fingrid (+12% TSO Goodwill)',
+          sv: 'Skänk överskottselen gratis till Norge & Finland (+12% TSO-Goodwill)',
+        },
+        tooltip: {
+          en: 'Sets NO & FI countertrade to -350 MW export relief & +12% TSO Goodwill!',
+          sv: 'Skickar -350 MW överskott till både Statnett & Fingrid (+12% TSO-Goodwill)!',
+        },
+        effect: (s) => ({
+          tsoGoodwill: Math.min(100, s.tsoGoodwill + 12),
+          neighbors: {
+            ...s.neighbors,
+            NO_STATNETT: { ...s.neighbors.NO_STATNETT, countertradeMW: -350 },
+            FI_FINGRID: { ...s.neighbors.FI_FINGRID, countertradeMW: -350 },
+          },
+          logHeadline: {
+            outlet: 'NORD POOL WIRE',
+            severity: 'info',
+            text: {
+              en: 'FREE SWEDISH WIND: Oslo and Helsinki thank Sundbyberg for bargain storm megawatts!',
+              sv: 'GRATIS STORM-EL: Oslo och Helsingfors tackar Sundbyberg för billig svensk vindkraft!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+};
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
 
 export const NATIONAL_EVENTS: Record<NationalEventId, NationalEventDef> = {
   fredagsmys_tacos: {

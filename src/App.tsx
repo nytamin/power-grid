@@ -376,7 +376,7 @@ export const App: React.FC = () => {
   const handlePayElstod = () => {
     sound.cash();
     setState((prev) => {
-      if (prev.bottleneckMdr < 10) return prev;
+      if (prev.bottleneckMdr < 10 || prev.elstodCooldownTicks > 0) return prev;
       const news = appendNews(
         prev.news,
         prev.tick,
@@ -391,6 +391,7 @@ export const App: React.FC = () => {
         ...prev,
         bottleneckMdr: Number((prev.bottleneckMdr - 10).toFixed(2)),
         publicApproval: Math.min(100, Number((prev.publicApproval + 16).toFixed(1))),
+        elstodCooldownTicks: 16,
         news,
       };
     });

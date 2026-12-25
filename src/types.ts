@@ -322,6 +322,7 @@ export interface GameState {
   moratoriumTicks: number;
   woolSavingsTicks: number;     // "Ullunderställ & 90s dusch" campaign (-7% household load)
   spinCooldownTicks: number;    // Cooldown for Ministerns Pressrum PR stunts
+  elstodCooldownTicks: number;  // Försäkringskassan processing cooldown (16 ticks)
   nordBaltSeveredTicks: number; // Shadow-fleet anchor dragged over NordBalt 700 MW cable!
   substationRodentTicks: number;// Vole + Paw Patrol foil balloon derating Snitt 2/4!
 

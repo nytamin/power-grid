@@ -11,6 +11,7 @@ import {
   INITIAL_PROJECTS,
   NATIONAL_EVENTS,
   SCRIPTED_DILEMMAS,
+  SITUATIONAL_DILEMMAS,
   WEATHER_PROFILES,
 } from '../data/gameData';
 import {
@@ -348,6 +349,7 @@ export function createInitialGameState(): GameState {
     moratoriumTicks: 0,
     woolSavingsTicks: 0,
     spinCooldownTicks: 0,
+    elstodCooldownTicks: 0,
     nordBaltSeveredTicks: 0,
     substationRodentTicks: 0,
 
@@ -537,6 +539,12 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
         : activeEv.windOverrideMult
       : 1.0;
 
+  // Real-world Swedish Winter Kraftvärme (District Heating CHP co-generation in SE3 & SE4!)
+  // Automatically ramps up when outdoor temperatures drop and heating demand rises.
+  const winterHeatingExcess = Math.max(0, weather.demandMultiplier - 1.0);
+  const chpWinterSE3 = Math.round(winterHeatingExcess * 3800); // up to ~760 MW in Stockholm/Gbg/Mälardalen
+  const chpWinterSE4 = Math.round(winterHeatingExcess * 1500); // up to ~300 MW in Malmö/Lund/Helsingborg
+
   for (const zId of zoneOrder) {
     const z = { ...zones[zId] };
     const isNorth = zId === 'SE1' || zId === 'SE2';
@@ -550,11 +558,9 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     z.genNuclearMW = zId === 'SE3' ? se3Nuclear : zId === 'SE4' ? mods.nuclearBonusSE4MW : 0;
     z.genThermalMW =
       zId === 'SE4'
-        ? state.karlshamnActive
-          ? 660 + mods.karlshamnBonusMW
-          : 0
+        ? chpWinterSE4 + (state.karlshamnActive ? 660 + mods.karlshamnBonusMW : 0)
         : zId === 'SE3'
-          ? mods.thermalBonusSE3MW
+          ? chpWinterSE3 + mods.thermalBonusSE3MW
           : 0;
     z.genSolarMW =
       (activeEv?.solarBonusMW ? activeEv.solarBonusMW[zId] : 0) +
@@ -959,6 +965,9 @@ export function stepSimulation(prev: GameState): GameState {
   if (s.spinCooldownTicks > 0) {
     s.spinCooldownTicks -= 1;
   }
+  if (s.elstodCooldownTicks > 0) {
+    s.elstodCooldownTicks -= 1;
+  }
   if (s.nordBaltSeveredTicks > 0) {
     s.nordBaltSeveredTicks -= 1;
     if (s.nordBaltSeveredTicks === 0) {
@@ -1117,10 +1126,13 @@ export function stepSimulation(prev: GameState): GameState {
   // Re-evaluate containment MW & culprit at the new frequency
   s = recomputeInstantGridMetrics(s);
 
-  // 7. Resource, Cost & TSO Goodwill updates (tuned for calmer pacing)
+  // 7. Resource, Cost & TSO Goodwill updates (rebalanced via 400-run Monte Carlo telemetry!)
   const hydroGenTotal =
     s.zones.SE1.genHydroMW + s.zones.SE2.genHydroMW + s.zones.SE3.genHydroMW + s.zones.SE4.genHydroMW;
-  const hydroDrain = Math.max(0, ((hydroGenTotal / 15400) * 0.28 - 0.08) * s.upgradeMods.hydroDrainMult);
+  const hydroDrain = Math.max(
+    0,
+    ((hydroGenTotal / 15400) * 0.64 - 0.10) * s.upgradeMods.hydroDrainMult
+  );
   s.hydroReservoirPct = Number(clamp(s.hydroReservoirPct - hydroDrain, 0, 100).toFixed(1));
 
   let cashDelta = s.bottleneckRatePerTick;
@@ -1178,39 +1190,42 @@ export function stepSimulation(prev: GameState): GameState {
   }
   s.tsoGoodwill = Number(clamp(s.tsoGoodwill + goodwillDelta, 0, 100).toFixed(1));
 
-  // Public Approval
+  // Public Approval (with Vault-Hoarding Outrage when SVK sits on >80 Mdr while prices hurt!)
   let approvalDelta = 0;
   const se4Price = s.zones.SE4.spotPriceOre;
   const se3Price = s.zones.SE3.spotPriceOre;
 
-  if (se4Price > 550 || se3Price > 420) {
-    approvalDelta -= 0.85;
-  } else if (se4Price > 300 || se3Price > 220) {
-    approvalDelta -= 0.35;
-  } else if (se4Price < 135 && se3Price < 98) {
-    approvalDelta += 0.28;
+  if (se4Price > 480 || se3Price > 380) {
+    approvalDelta -= 1.25;
+  } else if (se4Price > 250 || se3Price > 190) {
+    approvalDelta -= 0.58;
+  } else if (se4Price < 130 && se3Price < 95 && s.publicApproval < 82) {
+    approvalDelta += 0.22;
+  }
+  if (s.bottleneckMdr > 80 && (se4Price > 240 || se3Price > 180)) {
+    approvalDelta -= 0.62; // Citizens furious at SVK hoarding 80+ billion SEK during price spikes!
   }
   if (s.kvartsprisShockActive) {
-    approvalDelta -= 0.3;
+    approvalDelta -= 0.38;
   }
   const activeBrownouts = (['SE1', 'SE2', 'SE3', 'SE4'] as ZoneId[]).filter(
     (z) => s.zones[z].brownout
   ).length;
   if (activeBrownouts > 0) {
-    approvalDelta -= activeBrownouts * 1.25;
+    approvalDelta -= activeBrownouts * 1.45;
   }
   s.publicApproval = Number(clamp(s.publicApproval + approvalDelta, 0, 100).toFixed(1));
 
   // EU / ACER Fury (Note: Using legal TSO Mothandel or EPC does NOT anger ACER, unlike unilateral cable throttling!)
-  let euDelta = -0.18;
+  let euDelta = -0.16;
   if (s.germanCableThrottle) {
-    euDelta = 1.05;
+    euDelta = 1.45;
   }
   if (!s.flowBasedActive) {
-    euDelta += 0.28;
+    euDelta += 0.35;
   }
   if (s.nordicPicassoPool) {
-    euDelta -= 0.15; // Brussels LOVES PICASSO & MARI!
+    euDelta -= 0.16; // Brussels LOVES PICASSO & MARI!
   }
   s.euFury = Number(clamp(s.euFury + euDelta, 0, 100).toFixed(1));
 
@@ -1254,7 +1269,51 @@ export function stepSimulation(prev: GameState): GameState {
     }
   }
 
-  // 9. Shuffled Random-Order Crisis Dilemmas (Kommunalt Veto, Vole, Anchor, Jellyfish, EU Raid, etc.)
+  // 9a. State-Triggered Situational Dilemmas (fire dynamically when specific conditions occur!)
+  if (!s.activeDilemma && s.tick > 18) {
+    if (
+      s.euFury >= 72 &&
+      !s.triggeredEvents.includes('acer_arlanda_raid_warning')
+    ) {
+      s.activeDilemma = SITUATIONAL_DILEMMAS.acer_arlanda_raid_warning;
+      s.triggeredEvents = [...s.triggeredEvents, 'acer_arlanda_raid_warning'];
+    } else if (
+      s.hydroReservoirPct <= 26 &&
+      !s.triggeredEvents.includes('reservoir_low_volvo240')
+    ) {
+      s.activeDilemma = SITUATIONAL_DILEMMAS.reservoir_low_volvo240;
+      s.triggeredEvents = [...s.triggeredEvents, 'reservoir_low_volvo240'];
+    } else if (
+      s.bottleneckMdr >= 90 &&
+      se4Price >= 250 &&
+      !s.triggeredEvents.includes('vault_hoard_scrooge')
+    ) {
+      s.activeDilemma = SITUATIONAL_DILEMMAS.vault_hoard_scrooge;
+      s.triggeredEvents = [...s.triggeredEvents, 'vault_hoard_scrooge'];
+    } else if (
+      s.oilBurnedLiters >= 700_000 &&
+      s.karlshamnActive &&
+      !s.triggeredEvents.includes('karlshamn_oil_armada')
+    ) {
+      s.activeDilemma = SITUATIONAL_DILEMMAS.karlshamn_oil_armada;
+      s.triggeredEvents = [...s.triggeredEvents, 'karlshamn_oil_armada'];
+    } else if (
+      se4Price - s.zones.SE1.spotPriceOre >= 420 &&
+      s.tick > 55 &&
+      !s.triggeredEvents.includes('price_divide_tractor_blockade')
+    ) {
+      s.activeDilemma = SITUATIONAL_DILEMMAS.price_divide_tractor_blockade;
+      s.triggeredEvents = [...s.triggeredEvents, 'price_divide_tractor_blockade'];
+    } else if (
+      s.frequencyHz >= 50.28 &&
+      !s.triggeredEvents.includes('minuspris_bastu_bonanza')
+    ) {
+      s.activeDilemma = SITUATIONAL_DILEMMAS.minuspris_bastu_bonanza;
+      s.triggeredEvents = [...s.triggeredEvents, 'minuspris_bastu_bonanza'];
+    }
+  }
+
+  // 9b. Shuffled Random-Order Crisis Dilemmas (Kommunalt Veto, Vole, Anchor, Jellyfish, EU Raid, etc.)
   const valveUpgraded = s.upgradeMods.valveProtected;
 
   if (s.tick >= s.nextDilemmaTick && !s.activeDilemma) {

@@ -669,7 +669,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
 
             <button
               type="button"
-              disabled={state.bottleneckMdr < 10}
+              disabled={state.bottleneckMdr < 10 || state.elstodCooldownTicks > 0}
               onClick={onPayElstod}
               className="w-full flex items-center justify-between p-2 rounded-lg border bg-emerald-950/30 border-emerald-600/50 hover:border-emerald-400 disabled:opacity-40 text-left text-xs transition cursor-pointer"
             >
@@ -680,11 +680,19 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                     {lang === 'sv' ? 'Hemligstämplat Elstöd (+16% Folket)' : 'Classified Elstöd Handout (+16% Public)'}
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {lang === 'sv' ? 'Hemligt i 20 år hos Försäkringskassan' : 'Classified for 20 years'}
+                    {state.elstodCooldownTicks > 0
+                      ? lang === 'sv'
+                        ? `Försäkringskassan handlägger (${state.elstodCooldownTicks}t kvar)`
+                        : `Försäkringskassan processing (${state.elstodCooldownTicks}t left)`
+                      : lang === 'sv'
+                        ? 'Hemligt i 20 år hos Försäkringskassan'
+                        : 'Classified for 20 years'}
                   </div>
                 </div>
               </div>
-              <span className="font-mono text-[10.5px] font-bold text-emerald-300 shrink-0">-10 Mdr</span>
+              <span className="font-mono text-[10.5px] font-bold text-emerald-300 shrink-0">
+                {state.elstodCooldownTicks > 0 ? `${state.elstodCooldownTicks}t` : '-10 Mdr'}
+              </span>
             </button>
 
             {/* Political Spin Soundboard */}

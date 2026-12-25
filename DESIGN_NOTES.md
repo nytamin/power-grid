@@ -211,3 +211,42 @@ Expanded `INITIAL_PROJECTS` across three distinct cost/duration tiers:
 ### B. Multi-Outcome Resolution (`completed` | `twisted` | `failed` | `vetoed`) & Hide Controls
 - Each upgrade displays its `%` twist/failure risk upfront and resolves through `resolveProjectOutcome` ([projectResolver.ts](file:///d:/git/power-grid/src/engine/projectResolver.ts)): e.g. upside-down BILLY manuals disassembling pylons, shipping fermented *surströmming* to Brussels, hacked `128°C` Kiruna saunas, clouds raining on Finland instead of Luleälven, AI bots buying 40,000 tons of Estonian turnips, cooling drones migrating to Mallorca with Whooper Swans, plywood SMR mockups, shoppers moving into "IKEA Barsebäck" demanding meatballs, or Esrange popping every cornfield in Ystad into popcorn.
 - Finished upgrades display their outcome note on the card with a **`[✕ Hide / Dölj]`** button, plus a top **`Hide finished (N)` / `Show hidden (N)`** toolbar and 5 category filter pills (`All`, `⚡Cheap`, `🔌Grid`, `⚛Power`, `🔋Flex`).
+
+
+---
+
+## 9. Iteration 7 — 400-Run Monte Carlo Simulation Analysis, Rebalancing & 6 Situational Events
+
+We built a fast headless Monte Carlo benchmark ([scripts/simulate.ts](./scripts/simulate.ts), runnable via `npm run sim`) testing **100 runs × 4 operator archetypes = 400 full campaigns** (`AFK_COFFEE`, `CASUAL_REACTIVE`, `SKILLED_SVK`, `GREEDY_HOARDER`).
+
+### A. What the Baseline 400 Runs Revealed
+1. **Unwinnable January *Dunkelflaute* Wall (`SKILLED_SVK` 0% Win Rate, 100% `lost_blackout_low` at Avg Tick 125):**
+   - At `1.30x` winter demand (`26,855 MW`) + `-3,150 MW` net exports (`30,005 MW` total need), even 100% Hydro (`15,400 MW`) + 100% Nuclear (`6,900 MW`) + 7% Wind (`980 MW`) + Karlshamnsverket (`660 MW`) = `23,940 MW` left an unbridgeable structural deficit whenever any national event or reactor outage overlapped.
+   - *Real-world missing piece:* Municipal winter **Kraftvärme (District Heating CHP co-generation)** in Stockholm, Göteborg, Malmö, and Mälardalen automatically ramps up when outdoor temperatures fall, and Norway (`Statnett`) exports more mountain hydro when Nordic spot prices spike.
+2. **Chapter 1 Tutorial Storm Insta-Kill (`AFK_COFFEE` 99% `lost_blackout_high` at Tick 22):**
+   - Autumn storm wind jumped to 94% while continental export pull dropped to 0.15 (trapping cheap wind domestically instead of exporting it), slamming unattended grids to `51.20 Hz` within seconds.
+3. **Cosmetic Hydro Reservoirs (`min = 73.3%`, `end = 80.8%`):**
+   - Winter reservoir drain was far too gentle, meaning players never experienced spring reservoir scarcity.
+4. **Infinite *Elstöd* Cheese & Zero Political/EU Losses (`0%` `lost_fired_public` / `lost_fired_eu`):**
+   - *Classified Elstöd* had no cooldown, and hoarding 100+ billion SEK in the SVK Bottleneck Vault while southern households paid 800+ öre/kWh carried no political penalty.
+
+### B. Rebalancing Applied & 6 New State-Triggered Situational Dilemmas
+- **Physics & Economy Fixes:**
+  - Added automatic **Winter *Kraftvärme* (CHP) Co-Generation** (up to `~1,060 MW` across `SE3` & `SE4` during deep cold) + realistic Norwegian winter hydro support and storm wind exports.
+  - Doubled winter **Hydro Reservoir drain** so heavy hydro usage pulls reservoirs down from `80%` toward `20%–35%` by February.
+  - Added a **16-tick *Försäkringskassan* processing cooldown** on *Elstöd* handouts, a **Vault-Hoarding Outrage** penalty (`>80 Mdr` hoarded while southern prices hurt), and sharper EU ACER anger (`+1.45/tick`) on unilateral export-cable throttling.
+- **6 New Situational (Condition-Triggered) Events (`SITUATIONAL_DILEMMAS`):**
+  1. **`minuspris_bastu_bonanza` (`frequencyHz >= 50.28 Hz`):** *"National Waffle & Sauna Hour!"* vs dumping free storm wind to Oslo & Helsinki.
+  2. **`reservoir_low_volvo240` (`hydroReservoirPct <= 26%`):** Reservoirs so empty a sunken **1986 Volvo 240** appears on the Suorva dam bed (starts on the first try!).
+  3. **`vault_hoard_scrooge` (`bottleneckMdr >= 90 Mdr` & `SE4 >= 250 öre`):** Tabloids photoshop the SVK chief as Scrooge McDuck diving into 90 billion SEK.
+  4. **`karlshamn_oil_armada` (`oilBurnedLiters >= 700,000 L`):** Kayakers & CNN outside Karlshamnsverket pier; Stureplan PR agency offers to rebrand bunker oil as *"Vintage Bio-Dinosaur Smoothie"*.
+  5. **`price_divide_tractor_blockade` (`SE4 - SE1 >= 420 öre`):** 400 Skåne tractors blockade the E6 demanding domestic countertrading.
+  6. **`acer_arlanda_raid_warning` (`euFury >= 72%`):** ACER inspectors land at Arlanda — settle & open cables, or gamble 50/50 hiding maintenance binders under the Sundbyberg office sauna stove!
+
+### C. Post-Rebalance 400-Run Verification Results
+| Archetype (100 runs each) | Before Win % | After Win % | Outcome Breakdown (After) | Min Reservoir | Situational Events Triggered |
+|---|---|---|---|---|---|
+| **`AFK_COFFEE`** | `0%` | **`0%`** | `43%` High-Hz Trip, `57%` Low-Hz Blackout | `73.8%` | Waffle Hour (`85%`) |
+| **`CASUAL_REACTIVE`** | `1%` | **`62%`** | `62%` Win, `31%` Blackout, `7%` Fired by Public | **`32.6%`** | Volvo 240 Dam (`42%`), Tractor Blockade (`100%`), CNN Oil (`100%`) |
+| **`SKILLED_SVK`** | `0%` | **`100%`** | `100%` Win (`minFreq = 49.4 Hz`, tense!) | **`29.4%`** | Tractor Blockade (`100%`), Scrooge Vault (`74%`), Volvo 240 (`7%`) |
+| **`GREEDY_HOARDER`** | `0%` | **`0%`** | **`46%` EU ACER Takeover**, `54%` Blackout | `57.5%` | ACER Arlanda (`100%`), Scrooge Vault (`100%`) |
