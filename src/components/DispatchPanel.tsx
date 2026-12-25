@@ -4,6 +4,7 @@ import {
   Cable,
   Coffee,
   Cpu,
+  Factory,
   Flame,
   Gauge,
   Megaphone,
@@ -23,8 +24,9 @@ interface DispatchPanelProps {
   onToggleAfrr: () => void;
   onAdjustMfrr: (zone: ZoneId, deltaMW: number) => void;
   onResetMfrr: () => void;
-  onHydroNorth: (val: number) => void;
-  onHydroSouth: (val: number) => void;
+  onSetProductionZone: (zone: ZoneId, val: number) => void;
+  onSetConsumptionZone: (zone: ZoneId, val: number) => void;
+  onResetConsumption: () => void;
   onWindCurtail: (val: number) => void;
   onToggleReactor: (id: ReactorId) => void;
   onToggleKarlshamn: () => void;
@@ -37,6 +39,22 @@ interface DispatchPanelProps {
   onCoffeeMoneyElstod: () => void;
 }
 
+const ZONE_ORDER: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
+
+const PROD_LABELS: Record<ZoneId, { en: string; sv: string }> = {
+  SE1: { en: 'SE1 · Luleå hydro', sv: 'SE1 · Luleälven' },
+  SE2: { en: 'SE2 · Mid-north hydro', sv: 'SE2 · Indalsälven' },
+  SE3: { en: 'SE3 · Central hydro & CHP', sv: 'SE3 · Vatten & kraftvärme' },
+  SE4: { en: 'SE4 · South hydro & CHP', sv: 'SE4 · Vatten & kraftvärme' },
+};
+
+const CONS_LABELS: Record<ZoneId, { en: string; sv: string }> = {
+  SE1: { en: 'SE1 · Mines & AI halls', sv: 'SE1 · Gruvor & AI-hallar' },
+  SE2: { en: 'SE2 · Pulp & smelters', sv: 'SE2 · Massabruk & smältverk' },
+  SE3: { en: 'SE3 · Heavy manufacturing', sv: 'SE3 · Verkstad & stålverk' },
+  SE4: { en: 'SE4 · Chemical & ports', sv: 'SE4 · Kemi & hamnar' },
+};
+
 export const DispatchPanel: React.FC<DispatchPanelProps> = ({
   state,
   lang,
@@ -45,8 +63,9 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
   onToggleAfrr,
   onAdjustMfrr,
   onResetMfrr,
-  onHydroNorth,
-  onHydroSouth,
+  onSetProductionZone,
+  onSetConsumptionZone,
+  onResetConsumption,
   onWindCurtail,
   onToggleReactor,
   onToggleKarlshamn,
@@ -58,11 +77,9 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
   onPoliticalBlame,
   onCoffeeMoneyElstod,
 }) => {
-  const [leftTab, setLeftTab] = useState<'gen' | 'reserves' | 'policy'>('gen');
+  const [leftTab, setLeftTab] = useState<'gen' | 'load' | 'reserves' | 'policy'>('gen');
 
   const { reserves } = state;
-  const northHydroMW = state.zones.SE1.genHydroMW + state.zones.SE2.genHydroMW;
-  const southHydroMW = state.zones.SE3.genHydroMW + state.zones.SE4.genHydroMW;
   const totalWindMW =
     state.zones.SE1.genWindMW +
     state.zones.SE2.genWindMW +
@@ -83,36 +100,58 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
   const fcrTotalMW =
     reserves.fcrNActiveMW + reserves.fcrDUpActiveMW + reserves.fcrDDownActiveMW;
 
+  const anyConsumptionCut = ZONE_ORDER.some((z) => state.consumptionThrottleByZone[z] < 100);
+  const excessIndustrialCutMW = Math.max(0, state.totalCurtailedMW - 250);
+  const curtailCostPerTick = Number(((excessIndustrialCutMW / 1000) * 0.11).toFixed(2));
+
   return (
     <section className="desk-panel p-3 h-full min-h-0 flex flex-col gap-2">
-      {/* 3 Quiet Segmented Tabs: Generation | Reserves | Policy & PR */}
-      <div className="grid grid-cols-3 gap-1 bg-[#19191b] p-1 rounded-[10px] border border-white/[0.08] shrink-0">
+      {/* 4 Quiet Segmented Tabs: Production | Consumption | Reserves | Policy */}
+      <div className="grid grid-cols-4 gap-1 bg-[#19191b] p-1 rounded-[10px] border border-white/[0.08] shrink-0">
         <button
           type="button"
           onClick={() => setLeftTab('gen')}
-          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 ease-desk cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1 transition-colors duration-150 ease-desk cursor-pointer ${
             leftTab === 'gen'
               ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
               : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <Gauge className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
-          <span className="truncate">{lang === 'sv' ? 'Produktion' : 'Generation'}</span>
+          <Gauge className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0 hidden xl:block" />
+          <span className="truncate">{lang === 'sv' ? 'Produktion' : 'Prod'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLeftTab('load')}
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1 transition-colors duration-150 ease-desk cursor-pointer ${
+            leftTab === 'load'
+              ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+              : 'text-[#85858b] hover:text-[#ededed]'
+          }`}
+        >
+          <Factory className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0 hidden xl:block" />
+          <span className="truncate">{lang === 'sv' ? 'Förbrukning' : 'Demand'}</span>
+          {state.totalCurtailedMW > 0 && (
+            <span className="font-mono text-[11px] text-[#eab308]">
+              -{Math.round(state.totalCurtailedMW / 100) / 10}G
+            </span>
+          )}
         </button>
 
         <button
           type="button"
           onClick={() => setLeftTab('reserves')}
-          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 ease-desk cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1 transition-colors duration-150 ease-desk cursor-pointer ${
             leftTab === 'reserves'
               ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
               : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <ShieldCheck className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+          <ShieldCheck className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0 hidden xl:block" />
           <span className="truncate">{lang === 'sv' ? 'Reserver' : 'Reserves'}</span>
           {Math.abs(reserves.totalActiveMW) > 40 && (
-            <span className="font-mono text-[11px] text-[#eab308]">
+            <span className="font-mono text-[11px] text-[#eab308] hidden sm:inline">
               {reserves.totalActiveMW > 0 ? `+${reserves.totalActiveMW}` : reserves.totalActiveMW}
             </span>
           )}
@@ -121,14 +160,14 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
         <button
           type="button"
           onClick={() => setLeftTab('policy')}
-          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 ease-desk cursor-pointer ${
+          className={`h-8 px-2 rounded-[6px] text-xs font-medium flex items-center justify-center gap-1 transition-colors duration-150 ease-desk cursor-pointer ${
             leftTab === 'policy'
               ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
               : 'text-[#85858b] hover:text-[#ededed]'
           }`}
         >
-          <Sliders className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
-          <span className="truncate">{lang === 'sv' ? 'Styrmedel' : 'Policy & PR'}</span>
+          <Sliders className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0 hidden xl:block" />
+          <span className="truncate">{lang === 'sv' ? 'Styrmedel' : 'Policy'}</span>
         </button>
       </div>
 
@@ -182,14 +221,17 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
 
       {/* SCROLLABLE PANEL BODY */}
       <div className="flex-1 min-h-0 overflow-y-auto desk-scroll pr-1 space-y-2">
-        {/* TAB 1: GENERATION DISPATCH */}
+        {/* TAB 1: ZONAL PRODUCTION DISPATCH (SE1–SE4) */}
         {leftTab === 'gen' && (
           <>
-            {/* Hydro & Wind Faders */}
-            <div className="desk-card p-3 space-y-3">
+            {/* 4 Zonal Production Sliders (SE1, SE2, SE3, SE4) + Wind Storm Brake */}
+            <div className="desk-card p-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#ededed]">
-                  {lang === 'sv' ? 'Vatten- och vindstyrning' : 'Hydro & wind dispatch'}
+                <span className="font-medium text-[#ededed] flex items-center gap-2">
+                  <span>
+                    {lang === 'sv' ? 'Produktion per elområde' : 'Production by zone'}
+                  </span>
+                  <kbd className="desk-keycap hidden xl:inline-flex">↑↓</kbd>
                 </span>
                 <span className="font-mono text-[11px] text-[#a1a1a6]">
                   {lang === 'sv' ? 'Magasin' : 'Reservoir'}{' '}
@@ -197,53 +239,60 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                 </span>
               </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#a1a1a6] flex items-center gap-2">
-                    <span>
-                      {lang === 'sv' ? 'Vattenkraft norr (SE1–SE2)' : 'Northern hydro (SE1–SE2)'}
-                    </span>
-                    <kbd className="desk-keycap hidden xl:inline-flex">↑↓</kbd>
-                  </span>
-                  <span className="font-mono text-[#ededed] font-medium">
-                    {state.hydroThrottleNorth}% · {northHydroMW.toLocaleString()} MW
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={5}
-                  max={100}
-                  value={state.hydroThrottleNorth}
-                  onChange={(e) => onHydroNorth(Number(e.target.value))}
-                  className="w-full desk-slider"
-                />
-              </div>
+              {ZONE_ORDER.map((zId) => {
+                const z = state.zones[zId];
+                const throttle = state.productionThrottleByZone[zId];
+                const controllableMW = z.genHydroMW + z.genThermalMW;
+                const totalZoneGenMW =
+                  z.genHydroMW + z.genWindMW + z.genNuclearMW + z.genThermalMW + z.genSolarMW;
+                const isSelected = selectedZone === zId;
 
-              <div className="space-y-1">
+                return (
+                  <div
+                    key={zId}
+                    onClick={() => onSelectZone(zId)}
+                    className="space-y-1 cursor-pointer"
+                    title={`Hydro ${z.genHydroMW} MW · Wind ${z.genWindMW} MW · Nuclear ${z.genNuclearMW} MW · CHP/Thermal ${z.genThermalMW} MW`}
+                  >
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span
+                        className={`truncate flex items-center gap-1.5 ${
+                          isSelected ? 'text-[#ededed] font-medium' : 'text-[#a1a1a6]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isSelected ? 'bg-[#eab308]' : 'bg-white/[0.16]'
+                          }`}
+                        />
+                        <span className="truncate">{PROD_LABELS[zId][lang]}</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-[#ededed] shrink-0">
+                        <span className="text-[#a1a1a6]">{throttle}%</span> ·{' '}
+                        <span className="font-medium">{totalZoneGenMW.toLocaleString()} MW</span>{' '}
+                        <span className="text-[#85858b]">
+                          ({controllableMW} {lang === 'sv' ? 'styr' : 'ctrl'})
+                        </span>
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={100}
+                      value={throttle}
+                      onChange={(e) => onSetProductionZone(zId, Number(e.target.value))}
+                      className="w-full desk-slider"
+                    />
+                  </div>
+                );
+              })}
+
+              <div className="pt-2 border-t border-white/[0.08] space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#a1a1a6]">
-                    {lang === 'sv' ? 'Vattenkraft syd (SE3–SE4)' : 'Southern hydro (SE3–SE4)'}
+                    {lang === 'sv' ? 'Nationell vindnedreglering' : 'National wind curtailment'}
                   </span>
-                  <span className="font-mono text-[#ededed] font-medium">
-                    {state.hydroThrottleSouth}% · {southHydroMW.toLocaleString()} MW
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={5}
-                  max={100}
-                  value={state.hydroThrottleSouth}
-                  onChange={(e) => onHydroSouth(Number(e.target.value))}
-                  className="w-full desk-slider"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#a1a1a6]">
-                    {lang === 'sv' ? 'Vindnedreglering (stormbroms)' : 'Wind curtailment'}
-                  </span>
-                  <span className="font-mono text-[#ededed] font-medium">
+                  <span className="font-mono text-[11px] text-[#ededed] font-medium">
                     -{state.windCurtailmentPct}% · {totalWindMW.toLocaleString()} MW
                   </span>
                 </div>
@@ -287,7 +336,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   return (
                     <div
                       key={rId}
-                      className="h-12 flex items-center justify-between bg-[#141415] border border-white/[0.06] rounded-[8px] px-3 text-xs"
+                      className="h-11 flex items-center justify-between bg-[#141415] border border-white/[0.06] rounded-[8px] px-3 text-xs"
                     >
                       <div className="flex items-center gap-2 min-w-0 pr-2">
                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
@@ -344,7 +393,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
               </div>
             </div>
 
-            {/* Karlshamnsverket Heavy-Oil Reserve Switch (Tactile, no hue gradient or neon glow) */}
+            {/* Karlshamnsverket Heavy-Oil Reserve Switch */}
             <button
               type="button"
               onClick={onToggleKarlshamn}
@@ -404,7 +453,226 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
           </>
         )}
 
-        {/* TAB 2: OFFICIAL SVK 2026 RESERVES (FCR-N, FCR-D, aFRR, mFRR) */}
+        {/* TAB 2: LARGE-CONSUMER DEMAND REDUCTION SLIDERS (SE1–SE4) */}
+        {leftTab === 'load' && (
+          <>
+            <div className="desk-card p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-[#ededed] flex items-center gap-2">
+                    <span>
+                      {lang === 'sv'
+                        ? 'Storförbrukare per elområde'
+                        : 'Large-consumer caps by zone'}
+                    </span>
+                    <kbd className="desk-keycap hidden xl:inline-flex">Shift ↑↓</kbd>
+                  </div>
+                  <div className="text-[11px] text-[#85858b] mt-0.5">
+                    {lang === 'sv'
+                      ? 'Beordra gruvor, massabruk och serverhallar att sänka uttaget'
+                      : 'Order mines, pulp mills, and AI halls to curtail load'}
+                  </div>
+                </div>
+
+                {anyConsumptionCut && (
+                  <button
+                    type="button"
+                    onClick={onResetConsumption}
+                    className="h-7 px-2 rounded-[6px] bg-[#232325] border border-white/[0.12] hover:border-white/[0.24] text-[11px] font-mono text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1.5 shrink-0 transition-colors duration-150 ease-desk cursor-pointer"
+                    title={lang === 'sv' ? 'Återställ alla till 100%' : 'Restore all zones to 100%'}
+                  >
+                    <RotateCcw className="w-4 h-4 stroke-[1.5]" />
+                    <span>100%</span>
+                  </button>
+                )}
+              </div>
+
+              {ZONE_ORDER.map((zId) => {
+                const z = state.zones[zId];
+                const allowedPct = state.consumptionThrottleByZone[zId];
+                const isSelected = selectedZone === zId;
+                const isCut = z.curtailedDemandMW > 0;
+
+                return (
+                  <div
+                    key={zId}
+                    onClick={() => onSelectZone(zId)}
+                    className="space-y-1 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span
+                        className={`truncate flex items-center gap-1.5 ${
+                          isSelected ? 'text-[#ededed] font-medium' : 'text-[#a1a1a6]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isCut
+                              ? 'bg-[#eab308]'
+                              : isSelected
+                                ? 'bg-[#4ade80]'
+                                : 'bg-white/[0.16]'
+                          }`}
+                        />
+                        <span className="truncate">{CONS_LABELS[zId][lang]}</span>
+                      </span>
+
+                      <span className="font-mono text-[11px] shrink-0">
+                        {isCut ? (
+                          <span className="text-[#eab308] font-medium">
+                            -{z.curtailedDemandMW} MW
+                          </span>
+                        ) : (
+                          <span className="text-[#85858b]">{allowedPct}%</span>
+                        )}{' '}
+                        · <span className="text-[#ededed]">{z.demandMW.toLocaleString()} MW</span> ·{' '}
+                        <span className="text-[#a1a1a6]">{z.spotPriceOre} öre</span>
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={100}
+                      value={allowedPct}
+                      onChange={(e) => onSetConsumptionZone(zId, Number(e.target.value))}
+                      className="w-full desk-slider"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Industrial Curtailment Economy & Union Feedback */}
+            <div className="desk-well px-2 py-2.5 grid grid-cols-3 divide-x divide-white/[0.08] text-xs">
+              <div className="px-2">
+                <div className="text-[11px] text-[#85858b]">
+                  {lang === 'sv' ? 'Bortkopplad industri' : 'Curtailed load'}
+                </div>
+                <div
+                  className={`font-mono text-xs font-medium mt-0.5 ${
+                    state.totalCurtailedMW > 0 ? 'text-[#eab308]' : 'text-[#ededed]'
+                  }`}
+                >
+                  -{state.totalCurtailedMW.toLocaleString()} MW
+                </div>
+              </div>
+
+              <div className="px-2">
+                <div className="text-[11px] text-[#85858b]">
+                  {lang === 'sv' ? 'Ersättning' : 'Compensation'}
+                </div>
+                <div className="font-mono text-xs font-medium text-[#ededed] mt-0.5">
+                  {curtailCostPerTick > 0 ? `-${curtailCostPerTick}` : '0.00'} Mdr/t
+                </div>
+              </div>
+
+              <div className="px-2">
+                <div className="text-[11px] text-[#85858b]">
+                  {lang === 'sv' ? 'Industritryck' : 'Industry strain'}
+                </div>
+                <div
+                  className={`font-mono text-xs font-medium mt-0.5 ${
+                    state.totalCurtailedMW > 1400
+                      ? 'text-[#f87171]'
+                      : state.totalCurtailedMW > 300
+                        ? 'text-[#eab308]'
+                        : 'text-[#4ade80]'
+                  }`}
+                >
+                  {state.totalCurtailedMW > 1400
+                    ? lang === 'sv'
+                      ? 'Hög'
+                      : 'High'
+                    : state.totalCurtailedMW > 300
+                      ? lang === 'sv'
+                        ? 'Måttlig'
+                        : 'Moderate'
+                      : lang === 'sv'
+                        ? 'Ingen'
+                        : 'Nominal'}
+                </div>
+              </div>
+            </div>
+
+            {/* Household Demand Levers Conveniently Linked Here Too */}
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-[#a1a1a6] px-1">
+                {lang === 'sv' ? 'Hushållens förbrukning' : 'Household demand response'}
+              </div>
+
+              <button
+                type="button"
+                onClick={onToggleKvartspris}
+                className={`w-full flex items-center justify-between p-3 rounded-[10px] border text-left text-xs transition-colors duration-150 ease-desk cursor-pointer ${
+                  state.kvartsprisShockActive
+                    ? 'bg-[#232325] border-[#eab308]/50 text-[#ededed]'
+                    : 'bg-[#19191b] border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.18] hover:text-[#ededed]'
+                }`}
+              >
+                <div className="flex items-center gap-3 pr-2 min-w-0">
+                  <Gauge className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-medium text-[#ededed] truncate">
+                      {lang === 'sv'
+                        ? 'Höjd effektavgift & kvartspris'
+                        : '15-minute peak tariff surge'}
+                    </div>
+                    <div className="text-[11px] text-[#85858b] truncate">
+                      {lang === 'sv'
+                        ? '-14% hushållslast i alla zoner, tär på tålamodet'
+                        : '-14% household load nationwide, erodes approval'}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`font-mono text-[11px] font-medium shrink-0 ${
+                    state.kvartsprisShockActive ? 'text-[#eab308]' : 'text-[#85858b]'
+                  }`}
+                >
+                  {state.kvartsprisShockActive
+                    ? lang === 'sv'
+                      ? 'Påslag'
+                      : 'Surge'
+                    : lang === 'sv'
+                      ? 'Normal'
+                      : 'Base'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={state.spinCooldownTicks > 0 || state.woolSavingsTicks > 0}
+                onClick={onWoolCampaign}
+                className="w-full flex items-center justify-between p-3 rounded-[10px] border bg-[#19191b] border-white/[0.08] hover:border-white/[0.2] active:scale-[0.99] disabled:opacity-40 text-left text-xs transition-[transform,border-color] duration-150 ease-desk cursor-pointer"
+              >
+                <div className="flex items-center gap-3 pr-2 min-w-0">
+                  <Shirt className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-medium text-[#ededed] truncate">
+                      {lang === 'sv'
+                        ? 'Ullunderställ & nattdammsugning'
+                        : 'Wool long-johns & night-vacuum appeal'}
+                    </div>
+                    <div className="text-[11px] text-[#85858b] truncate">
+                      {state.woolSavingsTicks > 0
+                        ? lang === 'sv'
+                          ? `Aktiv i ${state.woolSavingsTicks}t (-7% hushåll)`
+                          : `Active for ${state.woolSavingsTicks}t (-7% households)`
+                        : lang === 'sv'
+                          ? '-7% hushållslast i 12t'
+                          : '-7% household load for 12t'}
+                    </div>
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] font-medium text-[#ededed] shrink-0">
+                  -7%
+                </span>
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* TAB 3: OFFICIAL SVK 2026 RESERVES (FCR-N, FCR-D, aFRR, mFRR) */}
         {leftTab === 'reserves' && (
           <div className="space-y-2">
             <div className="desk-card p-3 space-y-3">
@@ -423,7 +691,9 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   <span className="text-[#a1a1a6]">
                     FCR-N <span className="text-[#85858b]">(49.9–50.1 Hz · ±{reserves.fcrNMaxMW})</span>
                   </span>
-                  <span className={fcrNRatio > 0.88 ? 'text-[#eab308] font-medium' : 'text-[#ededed]'}>
+                  <span
+                    className={fcrNRatio > 0.88 ? 'text-[#eab308] font-medium' : 'text-[#ededed]'}
+                  >
                     {reserves.fcrNActiveMW >= 0
                       ? `+${reserves.fcrNActiveMW}`
                       : reserves.fcrNActiveMW}{' '}
@@ -563,7 +833,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
               </div>
 
               <div className="grid grid-cols-4 gap-1">
-                {(['SE1', 'SE2', 'SE3', 'SE4'] as ZoneId[]).map((zId) => {
+                {ZONE_ORDER.map((zId) => {
                   const zVal = reserves.mfrrByZone[zId];
                   const isSel = selectedZone === zId;
                   const isCulprit = state.culprit.active && state.culprit.culpritZone === zId;
@@ -627,7 +897,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
           </div>
         )}
 
-        {/* TAB 3: MARKET INTERVENTIONS & POLITICAL SPIN */}
+        {/* TAB 4: MARKET INTERVENTIONS & POLITICAL SPIN */}
         {leftTab === 'policy' && (
           <div className="space-y-2">
             <div className="text-xs font-medium text-[#a1a1a6] px-1">

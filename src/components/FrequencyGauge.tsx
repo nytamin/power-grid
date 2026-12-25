@@ -7,6 +7,7 @@ interface FrequencyGaugeProps {
   dangerTicks: number;
   totalGenMW: number;
   totalDemandMW: number;
+  totalCurtailedMW: number;
   netCrossBorderMW: number;
   reserves: ReserveState;
   netSystemImbalanceMW: number;
@@ -36,6 +37,7 @@ export const FrequencyGauge: React.FC<FrequencyGaugeProps> = ({
   dangerTicks,
   totalGenMW,
   totalDemandMW,
+  totalCurtailedMW,
   netCrossBorderMW,
   reserves,
   netSystemImbalanceMW,
@@ -184,7 +186,17 @@ export const FrequencyGauge: React.FC<FrequencyGaugeProps> = ({
               {totalDemandMW.toLocaleString()}{' '}
               <span className="text-[11px] font-normal text-[#85858b]">MW</span>
             </div>
-            <span className="text-[11px] font-mono text-[#85858b] truncate">SE1–SE4</span>
+            <span
+              className={`text-[11px] font-mono truncate ${
+                totalCurtailedMW > 0 ? 'text-[#eab308]' : 'text-[#85858b]'
+              }`}
+            >
+              {totalCurtailedMW > 0
+                ? lang === 'sv'
+                  ? `Ind. -${totalCurtailedMW}`
+                  : `Cut -${totalCurtailedMW}`
+                : 'SE1–SE4'}
+            </span>
           </div>
 
           <div className="px-3 flex flex-col justify-between">

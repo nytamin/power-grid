@@ -93,6 +93,8 @@ export interface ZoneState {
   genNuclearMW: number;
   genThermalMW: number;
   genSolarMW: number;
+  unrestrictedDemandMW: number;
+  curtailedDemandMW: number;
   demandMW: number;
   externalNetMW: number; // + importing from foreign TSO into this zone, - exporting abroad
   netTransferMW: number; // domestic North-South net transfer
@@ -296,6 +298,7 @@ export interface GameState {
   frequencyDangerTicks: number;
   totalGenMW: number;          // Sum of Swedish Production (Hydro + Wind + Nuclear + Thermal)
   totalDemandMW: number;       // Sum of Swedish Consumption (SE1 + SE2 + SE3 + SE4)
+  totalCurtailedMW: number;    // Sum of forced large-consumer demand reduction across SE1..SE4
   netCrossBorderMW: number;    // + Net Import into Sweden, - Net Export out of Sweden
   uncompensatedImbalanceMW: number; // Prod + NetImport + mFRR - Consumption (before auto FCR/aFRR)
   netSystemImbalanceMW: number;     // Residual imbalance after all reserves
@@ -312,8 +315,8 @@ export interface GameState {
   tsoGoodwill: number;         // 0..100% Trust/solidarity with neighboring TSOs
 
   // Operator Levers
-  hydroThrottleNorth: number;
-  hydroThrottleSouth: number;
+  productionThrottleByZone: Record<ZoneId, number>;  // 5..100% controllable generation per elområde (SE1..SE4)
+  consumptionThrottleByZone: Record<ZoneId, number>; // 20..100% allowed large-consumer load per elområde (SE1..SE4)
   windCurtailmentPct: number;
   karlshamnActive: boolean;
   flowBasedActive: boolean;

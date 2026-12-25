@@ -264,3 +264,12 @@ Applied the 9-pass `unslop` design system (CC-BY-4.0, Damir Sokolovsky `@heydami
   - **World:** Svenska kraftnät's night-shift national control desk in Sundbyberg: matte graphite neutral ramp (`#0f0f10` canvas, `#141415` panels, `#19191b` cards, `#232325` active controls, `#0b0b0c` recessed instrument wells), `8%` hairlines, three text roles (`#ededed`, `#a1a1a6`, `#85858b`), `IBM Plex Sans` + `IBM Plex Mono` (`tabular-nums`, weights 400–600), and one high-voltage signal amber accent (`#eab308`) alongside toned-down semantic indicators.
   - **Moments:** (1) Luminous **Sweden `SE1–SE4` & Neighboring TSOs transmission schematic** encoding zonal spot-price stress, MFK load-shedding hatch patterns, and directional power flows; (2) Calibrated **`50.00 Hz` linear synchroscope instrument** with FCR-N (`49.9–50.1 Hz`) and FCR-D (`49.5–50.5 Hz`) containment bands.
   - **Signature:** Engraved physical **control-desk keycaps** (`.desk-keycap`: `Space`, `Q–R`, `1–3`, `K`, `P`, `H`, `N`) and tactile hardware faders/switches.
+
+
+---
+
+## 11. Iteration 9 — Per-Zone SE1–SE4 Production & Large-Consumer Curtailment Sliders
+
+- **4 Zonal Production Sliders (`SE1–SE4`, `5%–100%`):** Split controllable generation into four independent bidding-zone faders (`SE1 · Luleälven`, `SE2 · Indalsälven`, `SE3 · Central hydro & CHP`, `SE4 · South hydro & CHP`). High southern dispatch (`>55%` in `SE3`/`SE4`) ramps local bio-CHP and peaking turbines directly south of `Snitt 2`/`Snitt 4` bottlenecks (with marginal fuel cost), while low dispatch (`<40%`) curtails local wind alongside hydro.
+- **4 Zonal Large-Consumer Demand Sliders (`SE1–SE4`, `20%–100%`):** Added dedicated per-zone large-consumer load caps (`SE1` mines & AI server halls `62%` industrial share, `SE2` pulp & smelters `48%`, `SE3` heavy manufacturing `34%`, `SE4` chemical & ports `32%`, plus `100%` of newly connected industrial applicants). Forcing large consumers below `100%` immediately reduces zone and national consumption, relieves `Snitt` congestion, and triggers interruption compensation (`-0.11 Mdr/1,000 MW/t` past a `250 MW` flex deadband) plus union/industry approval strain.
+- **Coupled Nord Pool Merit-Order Pricing:** Upgraded `SE1–SE4` spot-price calculation so water value (`vattenvärde` rising as reservoirs drain), marginal dispatch throttle, wind penetration, uncongested `Snitt` price convergence, congested `Snitt` price splitting, and industrial demand curtailment all realistically shift clearing prices (`öre/kWh`) in real time.

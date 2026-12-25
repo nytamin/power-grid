@@ -97,12 +97,32 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleHydroNorth = (val: number) => {
-    applyOperatorChange((prev) => ({ ...prev, hydroThrottleNorth: val }));
+  const handleSetProductionZone = (zone: ZoneId, val: number) => {
+    applyOperatorChange((prev) => ({
+      ...prev,
+      productionThrottleByZone: {
+        ...prev.productionThrottleByZone,
+        [zone]: Math.max(5, Math.min(100, val)),
+      },
+    }));
   };
 
-  const handleHydroSouth = (val: number) => {
-    applyOperatorChange((prev) => ({ ...prev, hydroThrottleSouth: val }));
+  const handleSetConsumptionZone = (zone: ZoneId, val: number) => {
+    applyOperatorChange((prev) => ({
+      ...prev,
+      consumptionThrottleByZone: {
+        ...prev.consumptionThrottleByZone,
+        [zone]: Math.max(20, Math.min(100, val)),
+      },
+    }));
+  };
+
+  const handleResetConsumption = () => {
+    sound.click(620);
+    applyOperatorChange((prev) => ({
+      ...prev,
+      consumptionThrottleByZone: { SE1: 100, SE2: 100, SE3: 100, SE4: 100 },
+    }));
   };
 
   const handleWindCurtail = (val: number) => {
@@ -796,16 +816,28 @@ export const App: React.FC = () => {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (e.shiftKey) {
-        handleHydroSouth(Math.min(100, state.hydroThrottleSouth + 4));
+        handleSetConsumptionZone(
+          selectedZone,
+          Math.min(100, state.consumptionThrottleByZone[selectedZone] + 5)
+        );
       } else {
-        handleHydroNorth(Math.min(100, state.hydroThrottleNorth + 4));
+        handleSetProductionZone(
+          selectedZone,
+          Math.min(100, state.productionThrottleByZone[selectedZone] + 4)
+        );
       }
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (e.shiftKey) {
-        handleHydroSouth(Math.max(5, state.hydroThrottleSouth - 4));
+        handleSetConsumptionZone(
+          selectedZone,
+          Math.max(20, state.consumptionThrottleByZone[selectedZone] - 5)
+        );
       } else {
-        handleHydroNorth(Math.max(5, state.hydroThrottleNorth - 4));
+        handleSetProductionZone(
+          selectedZone,
+          Math.max(5, state.productionThrottleByZone[selectedZone] - 4)
+        );
       }
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault();
@@ -1000,6 +1032,7 @@ export const App: React.FC = () => {
           dangerTicks={state.frequencyDangerTicks}
           totalGenMW={state.totalGenMW}
           totalDemandMW={state.totalDemandMW}
+          totalCurtailedMW={state.totalCurtailedMW}
           netCrossBorderMW={state.netCrossBorderMW}
           reserves={state.reserves}
           netSystemImbalanceMW={state.netSystemImbalanceMW}
@@ -1028,8 +1061,9 @@ export const App: React.FC = () => {
               onToggleAfrr={handleToggleAfrr}
               onAdjustMfrr={handleAdjustMfrr}
               onResetMfrr={handleResetMfrr}
-              onHydroNorth={handleHydroNorth}
-              onHydroSouth={handleHydroSouth}
+              onSetProductionZone={handleSetProductionZone}
+              onSetConsumptionZone={handleSetConsumptionZone}
+              onResetConsumption={handleResetConsumption}
               onWindCurtail={handleWindCurtail}
               onToggleReactor={handleToggleReactor}
               onToggleKarlshamn={handleToggleKarlshamn}
@@ -1255,7 +1289,9 @@ export const App: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'Vattenkraft norr (Shift = syd)' : 'Hydro north (Shift = south)'}
+                      {lang === 'sv'
+                        ? 'Zonens produktion (Shift = förbrukning)'
+                        : 'Zone production (Shift = demand cap)'}
                     </span>
                     <div className="flex gap-1">
                       <kbd className="desk-keycap">↑</kbd>

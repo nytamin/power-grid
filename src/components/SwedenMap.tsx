@@ -795,6 +795,11 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
                       <span className="text-[#85858b]">
                         {weather.tempC[zId]}° · {Math.round(weather.windFactor[zId] * 100)}%
                       </span>
+                      {z.curtailedDemandMW > 0 && (
+                        <span className="text-[#eab308]">
+                          -{z.curtailedDemandMW} {lang === 'sv' ? 'ind' : 'cut'}
+                        </span>
+                      )}
                       {zMfrr !== 0 && (
                         <span className="text-[#eab308]">mFRR {fmtFlow(zMfrr)}</span>
                       )}

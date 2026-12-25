@@ -68,21 +68,42 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
   const imb = state.uncompensatedImbalanceMW;
 
   if (archetype === 'casual_reactive') {
+    const zOrder: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
     // Only reacts once frequency noticeably drifts (>0.12 Hz)
     if (freq < 49.86) {
-      state.hydroThrottleNorth = clamp(state.hydroThrottleNorth + 10, 5, 100);
-      state.hydroThrottleSouth = clamp(state.hydroThrottleSouth + 10, 5, 100);
+      const nextProd = { ...state.productionThrottleByZone };
+      for (const z of zOrder) {
+        nextProd[z] = clamp(nextProd[z] + 10, 5, 100);
+      }
+      state.productionThrottleByZone = nextProd;
       if (freq < 49.65) {
         state.karlshamnActive = true;
+        // Emergency industrial curtailment in culprit zone
+        const cz = state.culprit.culpritZone ?? 'SE3';
+        state.consumptionThrottleByZone = {
+          ...state.consumptionThrottleByZone,
+          [cz]: clamp(state.consumptionThrottleByZone[cz] - 20, 40, 100),
+        };
       }
     } else if (freq > 50.14) {
-      state.hydroThrottleNorth = clamp(state.hydroThrottleNorth - 10, 5, 100);
+      state.productionThrottleByZone = {
+        ...state.productionThrottleByZone,
+        SE1: clamp(state.productionThrottleByZone.SE1 - 10, 5, 100),
+        SE2: clamp(state.productionThrottleByZone.SE2 - 10, 5, 100),
+      };
+      state.consumptionThrottleByZone = { SE1: 100, SE2: 100, SE3: 100, SE4: 100 };
       state.karlshamnActive = false;
       if (freq > 50.28) {
         state.windCurtailmentPct = clamp(state.windCurtailmentPct + 18, 0, 65);
       }
     } else {
       state.windCurtailmentPct = Math.max(0, state.windCurtailmentPct - 10);
+      // Gradually restore industrial demand when frequency is healthy
+      const nextCons = { ...state.consumptionThrottleByZone };
+      for (const z of zOrder) {
+        nextCons[z] = clamp(nextCons[z] + 10, 20, 100);
+      }
+      state.consumptionThrottleByZone = nextCons;
     }
 
     // Panic Elstöd when public approval drops low (respects 16-tick Försäkringskassan cooldown!)
@@ -124,10 +145,14 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
         },
       };
     }
-    // Basic hydro frequency balancing
+    // Basic zonal production balancing (refuses to curtail paying industrial customers)
     const stepPct = clamp(Math.round(-imb / 220), -14, 14);
-    state.hydroThrottleNorth = clamp(state.hydroThrottleNorth + stepPct, 5, 100);
-    state.hydroThrottleSouth = clamp(state.hydroThrottleSouth + stepPct, 5, 100);
+    state.productionThrottleByZone = {
+      SE1: clamp(state.productionThrottleByZone.SE1 + stepPct, 5, 100),
+      SE2: clamp(state.productionThrottleByZone.SE2 + stepPct, 5, 100),
+      SE3: clamp(state.productionThrottleByZone.SE3 + stepPct, 5, 100),
+      SE4: clamp(state.productionThrottleByZone.SE4 + stepPct, 5, 100),
+    };
     state.karlshamnActive = freq < 49.72;
     state.windCurtailmentPct = freq > 50.22 ? 35 : 0;
     return recomputeInstantGridMetrics(state);
@@ -136,16 +161,23 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
   // ARCHETYPE: 'skilled_svk'
   state.nordicPicassoPool = true;
 
-  // Conserve hydro reservoirs if <35% by leaning on mFRR, TSO countertrade, and Karlshamn!
+  // Conserve hydro reservoirs if <35% by leaning on mFRR, TSO countertrade, Karlshamn & targeted industrial demand caps
   const targetZone: ZoneId = state.culprit.culpritZone ?? 'SE3';
 
   if (imb < -250) {
-    if (state.hydroReservoirPct > 30 && state.hydroThrottleNorth < 88) {
+    if (
+      state.hydroReservoirPct > 30 &&
+      (state.productionThrottleByZone.SE1 < 88 || state.productionThrottleByZone.SE2 < 88)
+    ) {
       const add = clamp(Math.round(-imb / 240), 2, 14);
-      state.hydroThrottleNorth = clamp(state.hydroThrottleNorth + add, 5, 95);
-      state.hydroThrottleSouth = clamp(state.hydroThrottleSouth + add, 5, 95);
+      state.productionThrottleByZone = {
+        SE1: clamp(state.productionThrottleByZone.SE1 + add, 5, 95),
+        SE2: clamp(state.productionThrottleByZone.SE2 + add, 5, 95),
+        SE3: clamp(state.productionThrottleByZone.SE3 + add, 5, 92),
+        SE4: clamp(state.productionThrottleByZone.SE4 + add, 5, 92),
+      };
     } else {
-      // Use mFRR Up + Nordic Mothandel + Karlshamn!
+      // Use mFRR Up + Nordic Mothandel + Karlshamn + targeted southern industrial demand reduction
       const curMfrr = state.reserves.mfrrTotalActiveMW;
       if (curMfrr <= state.reserves.mfrrUpMaxMW - 250) {
         state.reserves = {
@@ -158,6 +190,10 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
       }
       if (imb < -700) {
         state.karlshamnActive = true;
+        state.consumptionThrottleByZone = {
+          ...state.consumptionThrottleByZone,
+          [targetZone]: clamp(state.consumptionThrottleByZone[targetZone] - 12, 65, 100),
+        };
         (['NO_STATNETT', 'DK_ENERGINET', 'FI_FINGRID'] as NeighborTSOId[]).forEach((nId) => {
           state.neighbors = {
             ...state.neighbors,
@@ -172,6 +208,7 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
   } else if (imb > 250) {
     state.karlshamnActive = false;
     state.hvdcEpcActive = false;
+    state.consumptionThrottleByZone = { SE1: 100, SE2: 100, SE3: 100, SE4: 100 };
     if (state.reserves.mfrrTotalActiveMW > 0) {
       state.reserves = {
         ...state.reserves,
@@ -179,13 +216,24 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
       };
     }
     const sub = clamp(Math.round(imb / 240), 2, 15);
-    state.hydroThrottleNorth = clamp(state.hydroThrottleNorth - sub, 5, 100);
-    state.hydroThrottleSouth = clamp(state.hydroThrottleSouth - sub, 5, 100);
+    state.productionThrottleByZone = {
+      SE1: clamp(state.productionThrottleByZone.SE1 - sub, 5, 100),
+      SE2: clamp(state.productionThrottleByZone.SE2 - sub, 5, 100),
+      SE3: clamp(state.productionThrottleByZone.SE3 - sub, 5, 100),
+      SE4: clamp(state.productionThrottleByZone.SE4 - sub, 5, 100),
+    };
     if (imb > 900 || freq > 50.18) {
       state.windCurtailmentPct = clamp(state.windCurtailmentPct + 20, 0, 65);
     }
   } else {
     state.windCurtailmentPct = Math.max(0, state.windCurtailmentPct - 10);
+    // Restore curtailed industrial consumers once frequency stabilizes
+    state.consumptionThrottleByZone = {
+      SE1: clamp(state.consumptionThrottleByZone.SE1 + 10, 20, 100),
+      SE2: clamp(state.consumptionThrottleByZone.SE2 + 10, 20, 100),
+      SE3: clamp(state.consumptionThrottleByZone.SE3 + 10, 20, 100),
+      SE4: clamp(state.consumptionThrottleByZone.SE4 + 10, 20, 100),
+    };
     if (freq > 49.94) {
       state.hvdcEpcActive = false;
       (['NO_STATNETT', 'DK_ENERGINET', 'FI_FINGRID'] as NeighborTSOId[]).forEach((nId) => {

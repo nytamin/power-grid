@@ -257,10 +257,10 @@ function buildCulpritDiagnosis(
         en: `${culpritZone} (+${extremeVal} MW) · Gale-force wind surge in ${culpritZone} pushing frequency up — curtail wind, lower hydro, or call mFRR Down`,
         sv: `${culpritZone} (+${extremeVal} MW) · Vindkraftsstorm i ${culpritZone} trycker upp frekvensen — spilla vind, sänk vattenkraft eller ropa av mFRR Ned`,
       };
-    } else if (z.brownout) {
+    } else if (z.brownout || z.curtailedDemandMW >= 300) {
       explanation = {
-        en: `${culpritZone} (+${extremeVal} MW) · Active MFK load-shedding in ${culpritZone} creating a power surplus`,
-        sv: `${culpritZone} (+${extremeVal} MW) · Frånkopplad last (MFK) i ${culpritZone} skapar effektöverskott som trycker upp frekvensen`,
+        en: `${culpritZone} (+${extremeVal} MW) · Active demand curtailment (${z.brownout ? 'MFK + ' : ''}-${z.curtailedDemandMW} MW industry) creating local surplus`,
+        sv: `${culpritZone} (+${extremeVal} MW) · Nedreglerad förbrukning (${z.brownout ? 'MFK + ' : ''}-${z.curtailedDemandMW} MW industri) ger lokalt överskott`,
       };
     } else {
       explanation = {
@@ -317,6 +317,7 @@ export function createInitialGameState(): GameState {
     frequencyDangerTicks: 0,
     totalGenMW: 22042,
     totalDemandMW: 21050,
+    totalCurtailedMW: 0,
     netCrossBorderMW: -992,
     uncompensatedImbalanceMW: 0,
     netSystemImbalanceMW: 0,
@@ -339,8 +340,8 @@ export function createInitialGameState(): GameState {
     hvdcEpcActive: false,
     tsoGoodwill: 74,
 
-    hydroThrottleNorth: 46,
-    hydroThrottleSouth: 55,
+    productionThrottleByZone: { SE1: 46, SE2: 46, SE3: 55, SE4: 55 },
+    consumptionThrottleByZone: { SE1: 100, SE2: 100, SE3: 100, SE4: 100 },
     windCurtailmentPct: 0,
     karlshamnActive: false,
     flowBasedActive: true,
@@ -390,17 +391,21 @@ export function createInitialGameState(): GameState {
     SE1:
       initialized.zones.SE1.genHydroMW +
       initialized.zones.SE1.genWindMW +
+      initialized.zones.SE1.genSolarMW +
       initialized.zones.SE1.externalNetMW -
       initialized.zones.SE1.demandMW,
     SE2:
       initialized.zones.SE2.genHydroMW +
       initialized.zones.SE2.genWindMW +
+      initialized.zones.SE2.genSolarMW +
       initialized.zones.SE2.externalNetMW -
       initialized.zones.SE2.demandMW,
     SE3:
       initialized.zones.SE3.genHydroMW +
       initialized.zones.SE3.genWindMW +
       initialized.zones.SE3.genNuclearMW +
+      initialized.zones.SE3.genThermalMW +
+      initialized.zones.SE3.genSolarMW +
       initialized.zones.SE3.externalNetMW -
       initialized.zones.SE3.demandMW,
     SE4:
@@ -408,6 +413,7 @@ export function createInitialGameState(): GameState {
       initialized.zones.SE4.genWindMW +
       initialized.zones.SE4.genNuclearMW +
       initialized.zones.SE4.genThermalMW +
+      initialized.zones.SE4.genSolarMW +
       initialized.zones.SE4.externalNetMW -
       initialized.zones.SE4.demandMW,
   };
@@ -539,28 +545,56 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
         : activeEv.windOverrideMult
       : 1.0;
 
-  // Real-world Swedish Winter Kraftvärme (District Heating CHP co-generation in SE3 & SE4!)
-  // Automatically ramps up when outdoor temperatures drop and heating demand rises.
+  // Share of baseline demand belonging to large industrial/commercial consumers per zone:
+  // SE1: LKAB mines, SSAB/Stegra electrolyzers & hyperscale AI server halls
+  // SE2: Pulp/paper mills, aluminum smelter & wind-region server parks
+  // SE3: Heavy manufacturing, steelworks, chemical plants & large commercial hubs
+  // SE4: Food/chemical processing, ports & cold-storage logistics
+  const INDUSTRIAL_SHARE: Record<ZoneId, number> = {
+    SE1: 0.62,
+    SE2: 0.48,
+    SE3: 0.34,
+    SE4: 0.32,
+  };
+
+  // Real-world Swedish Winter Kraftvärme (District Heating CHP co-generation in SE3 & SE4)
   const winterHeatingExcess = Math.max(0, weather.demandMultiplier - 1.0);
-  const chpWinterSE3 = Math.round(winterHeatingExcess * 3800); // up to ~760 MW in Stockholm/Gbg/Mälardalen
-  const chpWinterSE4 = Math.round(winterHeatingExcess * 1500); // up to ~300 MW in Malmö/Lund/Helsingborg
+  const chpWinterSE3 = Math.round(winterHeatingExcess * 3800);
+  const chpWinterSE4 = Math.round(winterHeatingExcess * 1500);
+
+  let totalCurtailedMW = 0;
 
   for (const zId of zoneOrder) {
     const z = { ...zones[zId] };
-    const isNorth = zId === 'SE1' || zId === 'SE2';
-    const hydroPct = (isNorth ? state.hydroThrottleNorth : state.hydroThrottleSouth) / 100;
+    const prodSlider = clamp(state.productionThrottleByZone[zId], 5, 100);
+    const prodPct = prodSlider / 100;
     const effectiveWindMax = Math.max(0, z.windMaxMW + mods.windBonusByZone[zId]);
 
-    z.genHydroMW = Math.round(z.hydroMaxMW * hydroPct * reservoirPenalty);
+    // Pulling a zone's production slider below 40% also progressively curtails wind in that zone
+    const zoneWindThrottle = prodSlider < 40 ? 0.3 + (prodSlider / 40) * 0.7 : 1.0;
+
+    z.genHydroMW = Math.round(z.hydroMaxMW * prodPct * reservoirPenalty);
     z.genWindMW = Math.round(
-      effectiveWindMax * Math.min(1.0, weather.windFactor[zId] * evWindMult) * curtailMult
+      effectiveWindMax *
+        Math.min(1.0, weather.windFactor[zId] * evWindMult) *
+        curtailMult *
+        zoneWindThrottle
     );
     z.genNuclearMW = zId === 'SE3' ? se3Nuclear : zId === 'SE4' ? mods.nuclearBonusSE4MW : 0;
+
+    // Southern CHP & bio-peaker dispatch scales down when throttled <55% and ramps up when >55%
+    const chpScale = Math.min(1.0, prodSlider / 55);
+    const peakChpRatio = Math.max(0, (prodSlider - 55) / 45);
+    const peakChpSE3 = Math.round(peakChpRatio * 420);
+    const peakChpSE4 = Math.round(peakChpRatio * 260);
+
     z.genThermalMW =
       zId === 'SE4'
-        ? chpWinterSE4 + (state.karlshamnActive ? 660 + mods.karlshamnBonusMW : 0)
+        ? Math.round(chpWinterSE4 * chpScale) +
+          peakChpSE4 +
+          (state.karlshamnActive ? 660 + mods.karlshamnBonusMW : 0)
         : zId === 'SE3'
-          ? chpWinterSE3 + mods.thermalBonusSE3MW
+          ? Math.round(chpWinterSE3 * chpScale) + peakChpSE3 + mods.thermalBonusSE3MW
           : 0;
     z.genSolarMW =
       (activeEv?.solarBonusMW ? activeEv.solarBonusMW[zId] : 0) +
@@ -578,11 +612,27 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     }
 
     const rawBase = z.baseDemandMW * weather.demandMultiplier * residentialTariffMult;
-    const totalBeforeBrownout = Math.max(
+    const unrestricted = Math.max(
       500,
-      rawBase + z.addedIndustrialMW + evDemandDelta + mods.demandDeltaByZone[zId]
+      Math.round(rawBase + z.addedIndustrialMW + evDemandDelta + mods.demandDeltaByZone[zId])
     );
-    z.demandMW = Math.round(z.brownout ? totalBeforeBrownout * 0.66 : totalBeforeBrownout);
+
+    // Large-consumer forced demand reduction (20..100% allowed large-consumer load)
+    const consSlider = clamp(state.consumptionThrottleByZone[zId], 20, 100);
+    const cutRatio = (100 - consSlider) / 100; // 0.00 at 100% -> up to 0.80 cut at 20%
+    const largeConsumerPoolMW = Math.min(
+      Math.max(0, unrestricted - 350),
+      z.baseDemandMW * INDUSTRIAL_SHARE[zId] +
+        z.addedIndustrialMW +
+        Math.max(0, mods.demandDeltaByZone[zId])
+    );
+    const rawCurtailedMW = Math.round(largeConsumerPoolMW * cutRatio);
+    const afterIndustrialCut = Math.max(350, unrestricted - rawCurtailedMW);
+
+    z.unrestrictedDemandMW = unrestricted;
+    z.curtailedDemandMW = z.brownout ? Math.round(rawCurtailedMW * 0.66) : rawCurtailedMW;
+    z.demandMW = Math.round(z.brownout ? afterIndustrialCut * 0.66 : afterIndustrialCut);
+    totalCurtailedMW += z.curtailedDemandMW;
 
     zones[zId] = z;
   }
@@ -665,6 +715,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     zones.SE3.genHydroMW +
     zones.SE3.genWindMW +
     zones.SE3.genNuclearMW +
+    zones.SE3.genThermalMW +
     zones.SE3.genSolarMW +
     reserves.mfrrByZone.SE3;
   const se3NetAfterOwn = se3LocalGen + zones.SE3.externalNetMW + flow2 - zones.SE3.demandMW;
@@ -699,37 +750,107 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   zones.SE3.netTransferMW = Math.round(flow2 - flow4);
   zones.SE4.netTransferMW = Math.round(flow4);
 
-  // 6. Zonal Spot Prices (öre/kWh)
+  // 6. Zonal Spot Prices (öre/kWh) — Coupled Nord Pool Merit-Order Supply & Demand Model
+  // Reflects water value (reservoir scarcity), marginal dispatch cost, wind share, demand curtailment & Snitt congestion.
+  const waterValueOre = Math.round(20 + Math.max(0, 80 - state.hydroReservoirPct) * 0.72);
+  const prod1 = state.productionThrottleByZone.SE1;
+  const prod2 = state.productionThrottleByZone.SE2;
+  const prod3 = state.productionThrottleByZone.SE3;
+  const prod4 = state.productionThrottleByZone.SE4;
+
   const se1TrappedSurplus = se1Surplus - flow1;
-  let p1 = 24 - Math.round(se1TrappedSurplus / 95) - (weather.id === 'atlantic_storm' ? 28 : 0);
-  p1 = clamp(p1, -24, 240);
+  const windShare1 = zones.SE1.genWindMW / Math.max(400, zones.SE1.demandMW);
+  let p1Raw =
+    waterValueOre +
+    Math.round((prod1 - 46) * 0.26 - windShare1 * 8 - se1Surplus * 0.003) -
+    (weather.id === 'atlantic_storm' ? 18 : 0);
+  if (se1TrappedSurplus > 0) {
+    p1Raw -= Math.round(se1TrappedSurplus / 82);
+  } else if (se1Surplus < 0) {
+    p1Raw += Math.round(-se1Surplus * 0.07 + Math.max(0, -se1TrappedSurplus) * 0.16);
+  }
+  let p1 = clamp(p1Raw, -24, 340);
 
   const se2TrappedSurplus = se2Available - flow2;
-  let p2 = (corridors.SNITT1.congested ? p1 + 12 : p1 + 3) - Math.round(se2TrappedSurplus / 160);
-  p2 = clamp(p2, -20, 280);
+  const windShare2 = zones.SE2.genWindMW / Math.max(500, zones.SE2.demandMW);
+  let p2Local =
+    waterValueOre +
+    3 +
+    Math.round((prod2 - 46) * 0.28 - windShare2 * 7 - se2Available * 0.0025) -
+    (weather.id === 'atlantic_storm' ? 16 : 0);
+  if (se2TrappedSurplus > 0) {
+    p2Local -= Math.round(se2TrappedSurplus / 125);
+  } else if (se2Available < 0) {
+    p2Local += Math.round(-se2Available * 0.06 + Math.max(0, -se2TrappedSurplus) * 0.15);
+  }
+
+  let p2: number;
+  if (!corridors.SNITT1.congested) {
+    // Uncongested Snitt 1 -> Nord Pool market coupling converges SE1 & SE2 prices
+    const coupled12 = Math.round(p1 * 0.45 + p2Local * 0.55);
+    p1 = clamp(coupled12 - 1, -24, 340);
+    p2 = clamp(coupled12 + 1, -20, 360);
+  } else {
+    p2 = clamp(
+      flow1 >= 0 ? Math.max(p1 + 10, p2Local) : Math.min(p1 - 10, p2Local),
+      -20,
+      360
+    );
+  }
 
   const se3Balance = se3LocalGen + zones.SE3.externalNetMW + flow2 - flow4 - zones.SE3.demandMW;
+  const se3ChpCostAdd = Math.round(Math.max(0, prod3 - 55) * 0.55);
+  const se3CurtailRelief = Math.round(zones.SE3.curtailedDemandMW * 0.032);
   let p3: number;
   if (!corridors.SNITT2.congested && se3Balance >= -150) {
-    p3 = p2 + 9;
+    p3 = p2 + 8 + Math.round(se3ChpCostAdd * 0.55) - Math.round(Math.max(0, se3Balance) * 0.005);
   } else {
     const deficitFactor = Math.max(0, -se3Balance) * 0.14;
-    p3 = Math.round(76 + deficitFactor + weather.euPriceOre * 0.26);
+    const netTightness =
+      Math.max(0, zones.SE3.demandMW - se3LocalGen - Math.max(0, zones.SE3.externalNetMW)) * 0.006;
+    p3 = Math.round(
+      50 +
+        waterValueOre * 0.65 +
+        netTightness +
+        deficitFactor +
+        se3ChpCostAdd -
+        se3CurtailRelief +
+        weather.euPriceOre * 0.25
+    );
   }
   p3 = clamp(p3, -12, 1150);
 
   const se4Balance = se4LocalGen + zones.SE4.externalNetMW + flow4 - zones.SE4.demandMW;
+  const se4ChpCostAdd = Math.round(Math.max(0, prod4 - 55) * 0.65);
+  const se4CurtailRelief = Math.round(zones.SE4.curtailedDemandMW * 0.06);
   let p4: number;
-  if (!corridors.SNITT4.congested && se4Balance >= -80 && (state.germanCableThrottle || state.hvdcEpcActive)) {
-    p4 = p3 + 12;
+  if (
+    !corridors.SNITT4.congested &&
+    se4Balance >= -80 &&
+    (state.germanCableThrottle || state.hvdcEpcActive)
+  ) {
+    p4 = p3 + 10 + Math.round(se4ChpCostAdd * 0.4) - Math.round(Math.max(0, se4Balance) * 0.01);
   } else if (!corridors.SNITT4.congested && mods.snitt4BonusMW >= 2500 && se4Balance >= -150) {
-    // 800 kV Big Norrland Pipe equalizes SE4 directly with SE3!
     p4 = p3 + 4;
+  } else if (!corridors.SNITT4.congested && se4Balance >= 0) {
+    const mildEu =
+      (state.germanCableThrottle || state.hvdcEpcActive ? 0.12 : 0.32) * mods.euContagionMult;
+    p4 = Math.round(
+      p3 * 0.76 + weather.euPriceOre * mildEu + 8 - Math.min(28, se4Balance * 0.015)
+    );
   } else {
     const se4Deficit = Math.max(0, -se4Balance);
-    const euCoupling = (state.germanCableThrottle || state.hvdcEpcActive ? 0.24 : 0.70) * mods.euContagionMult;
+    const euCoupling =
+      (state.germanCableThrottle || state.hvdcEpcActive ? 0.24 : 0.68) * mods.euContagionMult;
     p4 = Math.round(
-      Math.max(p3 + 14, p3 * 0.55 + weather.euPriceOre * euCoupling + se4Deficit * 0.20)
+      Math.max(
+        p3 + 12,
+        p3 * 0.54 +
+          weather.euPriceOre * euCoupling +
+          se4Deficit * 0.2 +
+          se4ChpCostAdd -
+          se4CurtailRelief
+      )
     );
     if (corridors.SNITT4.nonIntuitiveGlitch) {
       p4 += 180;
@@ -828,6 +949,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     corridors,
     totalGenMW,
     totalDemandMW,
+    totalCurtailedMW,
     netCrossBorderMW,
     uncompensatedImbalanceMW,
     netSystemImbalanceMW,
@@ -1141,6 +1263,18 @@ export function stepSimulation(prev: GameState): GameState {
     s.oilBurnedLiters += 70_000;
   }
 
+  // Southern peak CHP/gas-turbine fuel cost when pushing SE3/SE4 production >65%
+  const extraSouthernChpCost =
+    (Math.max(0, s.productionThrottleByZone.SE3 - 65) / 35) * 0.08 +
+    (Math.max(0, s.productionThrottleByZone.SE4 - 65) / 35) * 0.06;
+  cashDelta -= extraSouthernChpCost;
+
+  // Forced large-consumer demand curtailment compensation (>250 MW voluntary flex deadband)
+  const excessIndustrialCutMW = Math.max(0, s.totalCurtailedMW - 250);
+  if (excessIndustrialCutMW > 0) {
+    cashDelta -= (excessIndustrialCutMW / 1000) * 0.11;
+  }
+
   // Ancillary activation costs: mFRR EAM energy payments + FCR-D disturbance wear + Mothandel settlements
   const absMfrr = Math.abs(s.reserves.mfrrTotalActiveMW);
   if (absMfrr > 0) {
@@ -1214,6 +1348,10 @@ export function stepSimulation(prev: GameState): GameState {
   if (activeBrownouts > 0) {
     approvalDelta -= activeBrownouts * 1.45;
   }
+  if (excessIndustrialCutMW > 0) {
+    // IF Metall & Svenskt Näringsliv backlash when factories, mines & server halls stay throttled
+    approvalDelta -= (excessIndustrialCutMW / 1000) * 0.34;
+  }
   s.publicApproval = Number(clamp(s.publicApproval + approvalDelta, 0, 100).toFixed(1));
 
   // EU / ACER Fury (Note: Using legal TSO Mothandel or EPC does NOT anger ACER, unlike unilateral cable throttling!)
@@ -1252,6 +1390,17 @@ export function stepSimulation(prev: GameState): GameState {
           sv: `KLYFTAN: Malmö betalar ${se4Price} öre/kWh för att koka makaroner medan Luleå värmer garageuppfarten för ${s.zones.SE1.spotPriceOre} öre/kWh!`,
         },
         'crisis'
+      );
+    } else if (s.totalCurtailedMW >= 1100 && s.tick % 20 === 10) {
+      news = appendNews(
+        news,
+        s.tick,
+        'DI / SVENSKT NÄRINGSLIV',
+        {
+          en: `Industrial demand cut by ${s.totalCurtailedMW} MW: mines, pulp mills, and AI server halls placed on extended coffee break to hold 50.00 Hz`,
+          sv: `Industrilasten nedtvingad med ${s.totalCurtailedMW} MW: gruvor, massabruk och AI-hallar tar påtvingad fikapaus för att rädda 50,00 Hz`,
+        },
+        'warn'
       );
     } else {
       // Pick an un-aired ambient Swedish grid comedy flash!
