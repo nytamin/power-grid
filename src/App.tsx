@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronUp,
   FastForward,
   Globe,
   HelpCircle,
+  Keyboard,
   Newspaper,
   Pause,
   Play,
@@ -47,6 +48,7 @@ export const App: React.FC = () => {
   const [guideOpen, setGuideOpen] = useState<boolean>(false);
   const [logOpen, setLogOpen] = useState<boolean>(false);
   const [state, setState] = useState<GameState>(() => createInitialGameState());
+  const lastPlaySpeedRef = useRef<Exclude<SimSpeed, 0>>(1);
 
   useEffect(() => {
     if (
@@ -676,8 +678,143 @@ export const App: React.FC = () => {
 
   const setSimSpeed = (sp: SimSpeed) => {
     sound.click(640);
+    if (sp !== 0) {
+      lastPlaySpeedRef.current = sp;
+    }
     setState((p) => ({ ...p, speed: sp }));
   };
+
+  const togglePausePlay = () => {
+    sound.click(640);
+    setState((p) => {
+      if (p.speed === 0) {
+        return { ...p, speed: lastPlaySpeedRef.current };
+      }
+      lastPlaySpeedRef.current = p.speed;
+      return { ...p, speed: 0 };
+    });
+  };
+
+  // Latest handler ref so global keydown listener always sees fresh state & callbacks
+  const keyActionRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyActionRef.current = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'TEXTAREA' || (tag === 'INPUT' && (target as HTMLInputElement).type === 'text')) {
+      return;
+    }
+
+    // Close modals/drawers on Escape
+    if (e.key === 'Escape') {
+      if (guideOpen) {
+        e.preventDefault();
+        setGuideOpen(false);
+        return;
+      }
+      if (logOpen) {
+        e.preventDefault();
+        setLogOpen(false);
+        return;
+      }
+    }
+
+    // When a Crisis Dilemma modal is open, 1 / 2 / 3 picks choices!
+    if (state.activeDilemma && (state.outcome === 'playing' || state.outcome === 'endless')) {
+      if (e.key === '1' || e.key === '2' || e.key === '3') {
+        const idx = Number(e.key) - 1;
+        const ch = state.activeDilemma.choices[idx];
+        if (ch) {
+          e.preventDefault();
+          handleDilemmaChoice(ch);
+        }
+        return;
+      }
+    }
+
+    // SPACE: Toggle Pause / Play (prevent focused button from double-clicking!)
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (target && tag === 'BUTTON') {
+        target.blur();
+      }
+      togglePausePlay();
+      return;
+    }
+
+    const k = e.key.toLowerCase();
+
+    if (e.key === '1') {
+      e.preventDefault();
+      setSimSpeed(0.5);
+    } else if (e.key === '2') {
+      e.preventDefault();
+      setSimSpeed(1);
+    } else if (e.key === '3') {
+      e.preventDefault();
+      setSimSpeed(2);
+    } else if (k === 'q') {
+      sound.click(600);
+      setSelectedZone('SE1');
+    } else if (k === 'w') {
+      sound.click(600);
+      setSelectedZone('SE2');
+    } else if (k === 'e') {
+      sound.click(600);
+      setSelectedZone('SE3');
+    } else if (k === 'r') {
+      sound.click(600);
+      setSelectedZone('SE4');
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        handleHydroSouth(Math.min(100, state.hydroThrottleSouth + 4));
+      } else {
+        handleHydroNorth(Math.min(100, state.hydroThrottleNorth + 4));
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        handleHydroSouth(Math.max(5, state.hydroThrottleSouth - 4));
+      } else {
+        handleHydroNorth(Math.max(5, state.hydroThrottleNorth - 4));
+      }
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      handleAdjustMfrr(state.culprit.culpritZone ?? selectedZone, 150);
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      handleAdjustMfrr(state.culprit.culpritZone ?? selectedZone, -150);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      handleResetMfrr();
+    } else if (k === 'k') {
+      e.preventDefault();
+      handleToggleKarlshamn();
+    } else if (k === 'p') {
+      e.preventDefault();
+      handleTogglePicassoPool();
+    } else if (k === 'm') {
+      e.preventDefault();
+      toggleMute();
+    } else if (k === 'l') {
+      e.preventDefault();
+      sound.click(740);
+      setLang((prev) => (prev === 'en' ? 'sv' : 'en'));
+    } else if (k === 'n') {
+      e.preventDefault();
+      setLogOpen((o) => !o);
+    } else if (k === 'h' || e.key === '?') {
+      e.preventDefault();
+      setGuideOpen((o) => !o);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => keyActionRef.current(e);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
 
   const latestNews = state.news[0];
 
@@ -711,18 +848,26 @@ export const App: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+            <div
+              className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5"
+              title={
+                lang === 'sv'
+                  ? 'Mellanslag = Paus/Spela · 1/2/3 = Hastighet'
+                  : 'Space = Pause/Play · 1/2/3 = Speed'
+              }
+            >
               <button
                 type="button"
-                onClick={() => setSimSpeed(0)}
-                className={`px-1.5 py-0.5 rounded text-[11px] font-mono cursor-pointer ${
+                onClick={togglePausePlay}
+                className={`px-1.5 py-0.5 rounded text-[11px] font-mono flex items-center gap-1 cursor-pointer ${
                   state.speed === 0
                     ? 'bg-amber-500 text-slate-950 font-bold'
                     : 'text-slate-400 hover:text-white'
                 }`}
-                title="Pause"
+                title={lang === 'sv' ? 'Pausa / Fortsätt (Space)' : 'Pause / Resume (Space)'}
               >
                 <Pause className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline text-[9.5px] opacity-80">[Space]</span>
               </button>
               <button
                 type="button"
@@ -1017,6 +1162,48 @@ export const App: React.FC = () => {
                 {lang === 'sv'
                   ? 'Trånga 1950-talsledningar ger höga elpriser i SE4 men fyller din Kassa med miljarder! Använd pengarna till Nätplan, Elstöd, Mothandel (±350 MW) med Statnett/Fingrid/Energinet eller HVDC Nödeffekt.'
                   : 'Congested 1950s trunk lines spike southern prices (hurting Public Approval) while filling your Vault with Bottleneck Billions! Spend them on Upgrades, Elstöd handouts, or Neighbor TSO countertrading.'}
+              </div>
+
+              {/* Keyboard Shortcuts Cheat-Sheet */}
+              <div className="bg-slate-950/90 border border-amber-500/40 rounded-lg p-3 space-y-2">
+                <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                  <Keyboard className="w-4 h-4" />
+                  <span>{lang === 'sv' ? 'Kortkommandon (Tangentbord)' : 'Keyboard Shortcuts'}</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-mono">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'Pausa / Spela' : 'Pause / Play'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-amber-200">Space</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'Hastighet 0.5x / 1x / 2x' : 'Speed 0.5x / 1x / 2x'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-sky-200">1 / 2 / 3</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'Välj SE1–SE4' : 'Select SE1–SE4'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-sky-200">Q W E R</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'Vattenkraft Norr (±Syd)' : 'Hydro North (Shift=South)'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-sky-200">↑ / ↓</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'mFRR ±150 MW (0=Noll)' : 'mFRR ±150 MW (0=Reset)'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-emerald-200">+ / - / 0</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Karlshamnsverket</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-orange-200">K</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'PICASSO-Pool / Ljud' : 'PICASSO Pool / Mute'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-slate-200">P / M</kbd>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{lang === 'sv' ? 'Språk / Logg / Hjälp' : 'Lang / News / Help'}</span>
+                    <kbd className="px-1.5 bg-slate-800 border border-slate-600 rounded text-slate-200">L / N / H</kbd>
+                  </div>
+                </div>
               </div>
             </div>
 
