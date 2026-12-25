@@ -1,0 +1,89 @@
+# Kontrollrum Sverige: 50,00 Hz — Research, Ideas & Design Notes
+
+> **Project Goal:** A fun, ironic web-based control-room simulation game where the player operates Sweden's national power grid (*Stamnätet*) from Sundbyberg, navigating real-world technical physics and satirical twists drawn from Swedish energy news (2024–2026).
+
+---
+
+## 1. Real-World Research Summary (Swedish Power Grid News, 2024–2026)
+
+Our web research into the recent Swedish grid debate surfaced rich, real-world tensions that translate directly into game mechanics:
+
+1. **The North–South Divide (SE1–SE4) & 1950s Trunk Lines (*Stamnätet*)**
+   - Much of Sweden's 400 kV backbone was built in the 1940s–1950s.
+   - **SE1 (Luleå) & SE2 (Sundsvall)** generate massive surpluses of cheap hydro and wind power.
+   - **SE3 (Stockholm/Göteborg) & SE4 (Malmö)** consume the bulk of Sweden's electricity, while southern nuclear closures (Barsebäck 1–2, Oskarshamn 1–2, Ringhals 1–2) reduced local dispatchable power and grid inertia (*svängmassa*).
+   - Transmission cuts (*Snitt 2* and *Snitt 4*) bottleneck north-to-south transfers, routinely causing extreme price spreads (e.g., single-digit or negative öre/kWh in SE1 while SE4 spikes past 500–1,000 öre/kWh).
+
+2. **The 85 Billion SEK Bottleneck Vault (*Flaskhalsintäkter*) & The EU Battle**
+   - Whenever price differences occur across congested zone borders, *Svenska kraftnät* (SVK) collects massive congestion revenues (*flaskhalsintäkter*) — reaching ~85 billion SEK sitting in accounts while households and southern industries struggle.
+   - In 2025–2026, an intense political fight erupted when the EU Commission proposed claiming 25% of national bottleneck revenues for pan-European projects (prompting Energy Minister Ebba Busch to accuse Brussels of trying to *"steal Swedes' money"*), while SVK's General Director debated on *DN Debatt* (Nov 2026) whether rules could be challenged to return funds to southern consumers.
+   - **Ironic Game Mechanic:** As SVK, **congested lines make you rich**. Upgrading the grid solves price spikes for citizens, *but destroys your primary income stream!*
+
+3. **Flow-Based Capacity Calculation (*Flödesbaserad kapacitetsberäkning*, Oct 2024)**
+   - Replaced fixed NTC limits across the Nordics with an algorithmic matrix aiming to squeeze more capacity out of existing wires.
+   - Side effect widely debated in Swedish media: **"Icke-intuitiva flöden" (Non-intuitive flows)** — electricity occasionally flowing *from* an expensive deficit zone *to* a cheaper zone just to relieve a mathematical constraint elsewhere in the coupled European market.
+
+4. ***Dunkelflaute*, German Price Contagion & *Hansa PowerBridge***
+   - Cold, dark, windless high-pressure weather (*Dunkelflaute*) crashes wind/solar across Northern Europe simultaneously.
+   - Because Germany lacks internal bidding zones, northern German deficits pull power out of SE4 via subsea cables, importing continental price spikes into Skåne. Sweden even rejected the planned *Hansa PowerBridge* cable (June 2024) over Germany's refusal to split its price zones.
+
+5. **Karlshamnsverket — The Fossil Backup Paradox**
+   - Pride of fossil-free Sweden: an oil-fired thermal reserve plant in Blekinge (SE4) burning tens of thousands of liters of heavy oil per hour during winter crunches or nuclear maintenance outages.
+
+6. **Kvartspris (15-Minute Pricing) & Effektavgifter (Peak Power Tariffs)**
+   - Rollout of 15-minute Nord Pool spot pricing and punitive monthly peak-load network tariffs (*effektavgift*), turning simultaneous use of an EV charger, sauna, and Christmas ham oven into tabloid horror stories (*"Chocknotan!"*).
+
+7. **Offshore Wind vs. *Försvarsmakten* & Municipal Vetoes**
+   - In Nov 2024 and through 2026, the government rejected over a dozen massive Baltic Sea offshore wind parks because the Armed Forces (*Försvarsmakten*) warned turbines degrade radar/submarine warning times. Onshore wind meanwhile hits municipal vetoes (*kommunalt veto*).
+
+8. **SMR Nuclear Promises vs. Aging Reactor Valves**
+   - Political fanfare and ribbon-cuttings for Small Modular Reactors (SMRs) and coastal law changes — delivering 0 MW today ("Ready around 2038!") while Oskarshamn-3, Forsmark, or Ringhals risk unscheduled winter valve/turbine maintenance at the worst possible hour.
+
+9. **Green Industry Megaprojects & The Dec 2026 Connection Moratorium (*Anslutningsstopp*)**
+   - Explosion of grid connection applications from AI hyperscale data centers, battery plants (shadowed by Northvolt's Chapter 11 restructuring), and green steel (*Stegra* in Boden), culminating in SVK announcing a temporary 7-month connection pause (*anslutningsstopp*) for large power users in December 2026.
+
+---
+
+## 2. Game Concept & Core Loop
+
+- **Title:** **KONTROLLRUM SVERIGE: 50,00 Hz**
+- **Role:** Chief Shift Operator at *Svenska kraftnät's* national control room in Sundbyberg.
+- **Language Support:** Full instant toggle between **English (EN)** (with iconic Swedish terms explained) and **Svenska (SV)** (full razor-sharp domestic satire), defaulting to English so anyone can jump right in.
+- **Aesthetic:** Retro-modern Nordic SCADA Control Room — dark slate console panels, glowing vector map of SE1–SE4 with animated MW flow particles, analog/digital `50.00 Hz` frequency gauge, physical-feeling toggle switches with protective flip covers (for Karlshamnsverket and MFK blackouts), and a live **KVÄLLSPRESSEN** tabloid news ticker.
+
+### Core Simulation Variables
+| Metric | Range / Target | Failure Condition / Role |
+|---|---|---|
+| **Grid Frequency (`Hz`)** | Target `50.00 Hz` (`49.50–50.50 Hz`) | Driven by `(Total Generation - Total Load - Net Export) / Grid Inertia`. Staying `< 49.50 Hz` or `> 50.50 Hz` overloads protection relays -> **RIKSTÄCKANDE STRÖMAVBROTT (Blackout / Game Over)**. |
+| **Zonal Spot Prices (`SE1–SE4`)** | `-25` to `1,500+ öre/kWh` | Calculated dynamically from zonal surplus/deficit and corridor bottlenecks (*Snitt 1, 2, 4*). High SE3/SE4 prices tank Public Approval. |
+| **Public Approval (*Folkets Tålamod*)** | `0% – 100%` | Drops when SE3/SE4 spot prices spike, when *Effektavgift* shocks hit households, or if you trigger rolling brownouts (*MFK*). At `0%`, the Energy Minister fires you on live TV (**Game Over**). |
+| **EU / ACER Compliance** | `0% – 100%` (Fury / Audit Risk) | Throttling export cables to Germany ("fake maintenance") or hoarding bottleneck cash angers Brussels, triggering massive EU fines or forced market coupling! |
+| **Bottleneck Vault (*Flaskhalskassan*)** | Billions of SEK (`Mdr kr`) | Grows automatically whenever North–South lines hit 100% congestion and zone prices diverge! Spent on FCR ancillary services, Karlshamn oil, *Elstöd* handouts, and grid/power investments. |
+| **Hydro Reservoirs (*Vattenmagasin*)** | `0% – 100%` | Norrland hydro is your fast, clean balancing tool — over-draining it early leaves you helpless during January's *Dunkelflaute*. |
+
+### Interactive Systems
+1. **Zonal Map & Corridor Monitor:** Live SVG map of Sweden showing SE1, SE2, SE3, SE4, corridor utilization (*Snitt 1: SE1→SE2*, *Snitt 2: SE2→SE3*, *Snitt 4: SE3→SE4*, and *Kontinentalkabeln: SE4↔DE*), weather fronts, and plant statuses.
+2. **Dispatch Console:**
+   - **Vattenkraft (SE1 & SE2):** Smooth MW throttle sliders (consumes reservoir level).
+   - **Kärnkraft (SE3 — Forsmark, Ringhals, Oskarshamn-3):** Baseload + inertia switches; can suffer surprise maintenance faults requiring repair crews or risky thermal overrides.
+   - **Karlshamnsverket (SE4 Oil Reserve):** Emergency guarded switch (+660 MW in SE4, burns cash & emits satirical tabloid headlines).
+   - **Vindkraft Curtailment:** Option to feather turbines during storms when negative prices & `>50.30 Hz` over-frequency threaten the grid.
+3. **Market & Policy Tricks ("Sundbyberg Switchboard"):**
+   - **Flow-Based Algorithm (*Flödesbaserad modell*):** +18% corridor transfer capacity, *but* risks random *"Icke-intuitiva flöden"* spasms!
+   - **Throttle German Cable (*"Tekniskt underhåll på Östersjökabeln"*):** Protects SE4 from European price contagion, spikes EU/ACER anger.
+   - **15-Min *Kvartspris & Effektavgift* Surge:** Forces households to unplug saunas & EVs (-15% residential demand), hurts Public Approval.
+   - **Rolling Brownout (*MFK — Manuell Förbrukningsfrånkoppling*):** Last-resort load shedding per zone to save `50.00 Hz`.
+   - **Secret *Elstöd* Payout:** Spend 12 Mdr kr from the Bottleneck Vault to buy back +22% Public Approval ("classified for 20 years").
+4. **Connection Queue & Investments (*Anslutningskön & Nätplan*):**
+   - Approve, reject, or slap a **7-Month Moratorium (*Anslutningsstopp*)** on AI data centers, green steel plants, and distressed giga-battery factories.
+   - Invest Bottleneck Billions into *NordSyd-paketet* line upgrades, Baltic Offshore Wind (risking a *Försvarsmakten* radar veto!), SMR press conferences, or battery storage (BESS) for automatic FCR frequency damping.
+5. **5-Stage Scenario Campaign ("Vintern Från Helvetet") + Endless Mode:**
+   - Progress through 5 escalating chapters from October autumn storms, November datacenter mania, December *Julskinke-toppen* (Christmas peak), January *Dunkelflaute*, and February's EU Summit showdown — plus an optional Endless Shift mode after victory.
+
+---
+
+## 3. Technical Stack & Deployment Decisions
+
+- **Framework:** Vite + React 19 + TypeScript + Tailwind CSS v4 (zero external runtime dependencies that require servers; synthesized Web Audio API sound effects for SCADA clicks, alarms, and stamps).
+- **Static Hosting Compatibility:** `base: './'` in `vite.config.ts` so all asset URLs work reliably under GitHub Pages project URLs (`https://nytamin.github.io/power-grid/`) as well as local openings or custom domains.
+- **GitHub Pages CI/CD:** `.github/workflows/deploy.yml` triggered on pushes to `main`, building `./dist` and deploying directly via `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.

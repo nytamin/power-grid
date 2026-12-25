@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #060b14;
+    color: #e2e8f0;
+    overflow-x: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  }
+}
+
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes flowDashReverse {
+  to {
+    stroke-dashoffset: 28;
+  }
+}
+
+@keyframes tickerScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-flow {
+  animation: flowDash 0.9s linear infinite;
+}
+
+.animate-flow-fast {
+  animation: flowDash 0.45s linear infinite;
+}
+
+.animate-flow-reverse {
+  animation: flowDashReverse 0.55s linear infinite;
+}
+
+.scada-panel {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(9, 14, 26, 0.98) 100%);
+  border: 1px solid rgba(51, 65, 85, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+}
+
+.scada-grid-bg {
+  background-image:
+    radial-gradient(circle at 50% 20%, rgba(14, 165, 233, 0.08), transparent 60%),
+    linear-gradient(to right, rgba(30, 41, 59, 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 59, 0.28) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+
+/* Custom Range Slider */
+input[type="range"].scada-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: #1e293b;
+  outline: none;
+}
+
+input[type="range"].scada-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #38bdf8;
+  border: 2px solid #e0f2fe;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+input[type="range"].scada-slider.amber-thumb::-webkit-slider-thumb {
+  background: #f59e0b;
+  border-color: #fef3c7;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+}
