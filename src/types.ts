@@ -312,6 +312,9 @@ export interface GameState {
   applicants: ConnectionApplicant[];
   projects: GridProject[];
   activeDilemma: CrisisDilemma | null;
+  dilemmaDeck: string[];
+  nextDilemmaTick: number;
+  eventTimeline: ScheduledNationalEvent[];
   triggeredEvents: string[];
   usedJokeIndices: number[];
   news: NewsItem[];

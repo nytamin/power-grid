@@ -1696,6 +1696,138 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
       },
     ],
   },
+
+  ringhals_jellyfish: {
+    id: 'ringhals_jellyfish',
+    sender: {
+      en: 'MARINE INTAKE ALARM · Ringhals Nuclear Plant (SE3)',
+      sv: 'KYLVATTENLARM · Ringhals Kärnkraftverk (SE3)',
+    },
+    title: {
+      en: '40 Tons of Moon Jellyfish Clogged the Cooling Intake!',
+      sv: '40 ton öronmaneter i kylvattenintaget på Ringhals!',
+    },
+    body: {
+      en: 'Sweden\'s proud dispatchable nuclear baseload just met its ancient arch-nemesis: squishy cnidarians from the Kattegat! Ringhals (2,200 MW) will trip unless frogmen vacuum the intake screens immediately.',
+      sv: 'Sveriges stolta planerbara baskraft har mött sin uråldriga ärkefiende: 40 ton slemmiga öronmaneter från Kattegatt! Ringhals (2 200 MW) löser ut om inte dykare slamsuger silarna direkt.',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Deploy Emergency Frogmen & Suction Barges (-3.5 Mdr SEK)',
+          sv: 'Sätt in akutdykare och slamsugningspråm (-3,5 Mdr kr)',
+        },
+        tooltip: {
+          en: '-3.5 Mdr SEK, keeps Ringhals 2,200 MW 100% online!',
+          sv: '-3,5 Mdr kr, men Ringhals (2 200 MW) rullar vidare utan stopp!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 3.5).toFixed(2))),
+          logHeadline: {
+            outlet: 'GP NYHETER',
+            severity: 'info',
+            text: {
+              en: 'JELLYFISH CRISIS AVERTED: Divers vacuum 40 tons of Kattegat goo off Ringhals cooling screens.',
+              sv: 'MANETKRISEN AVVÄRJD: Dykare sög bort 40 ton manetslem ur Ringhals kylvattenintag!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Scram Ringhals for Manual Cleaning (Offline 10 ticks!)',
+          sv: 'Snabbstoppa Ringhals och rensa med håv (Ur drift 10 tick!)',
+        },
+        tooltip: {
+          en: 'Free, but Ringhals (2,200 MW in SE3) drops offline for 10 ticks!',
+          sv: 'Gratis, men 2 200 MW kärnkraft i SE3 försvinner i 10 tick!',
+        },
+        effect: (s) => ({
+          reactors: {
+            ...s.reactors,
+            ringhals: {
+              ...s.reactors.ringhals,
+              online: false,
+              faultTicks: 10,
+              faultReason: {
+                en: 'Moon jellyfish invasion',
+                sv: 'Öronmaneter i kylvattnet',
+              },
+            },
+          },
+          logHeadline: {
+            outlet: 'AFTONBLADET CHOCK',
+            severity: 'crisis',
+            text: {
+              en: 'SLIME BLACKOUT THREAT: Jellyfish shut down 2,200 MW at Ringhals — "Impossible to predict!"',
+              sv: 'SLEM-STOPPET: Öronmaneter slog precis ut 2 200 MW på Ringhals — "Omöjligt att förutse!"',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  checkwatt_firmware_disco: {
+    id: 'checkwatt_firmware_disco',
+    sender: {
+      en: 'VIRTUAL POWER PLANT GLITCH · 40,000 Villa Garages',
+      sv: 'AGGREGATOR-LARM · 40 000 Svenska Villagarage',
+    },
+    title: {
+      en: 'Buggy Midnight Firmware Turns 40,000 Home Batteries Into a Strobe Light!',
+      sv: 'Buggig nattuppdatering fick 40 000 villabatterier att blinka i motfas!',
+    },
+    body: {
+      en: 'Homeowners who bought garage batteries hoping for FCR-D riches just received firmware v4.02-oops: a minus-sign typo makes all 40,000 batteries charge when frequency drops and discharge when frequency rises!',
+      sv: 'Villaägarna som köpte hemmabatterier under stödtjänst-guldruschen fick precis mjukvara v4.02-hoppsan: ett teckenfel gör att alla 40 000 batterier nu laddar vid låg frekvens och trycker ut el vid hög frekvens!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Pay Cloud Hotfix & Bribe Aggregators With Free Biltema Hotdogs (-2.4 Mdr)',
+          sv: 'Betala akut moln-patch & bjud batteriägarna på Biltemakorv (-2,4 Mdr)',
+        },
+        tooltip: {
+          en: '-2.4 Mdr SEK, fixes phase inversion immediately & +5% Approval',
+          sv: '-2,4 Mdr kr, vänder rätt fasen direkt och ger +5% Folkets Tålamod!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 2.4).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 5),
+          logHeadline: {
+            outlet: 'NY TEKNIK',
+            severity: 'good',
+            text: {
+              en: 'GARAGE DISCO OVER: Emergency cloud patch stops 40,000 villa batteries from fighting 50.00 Hz.',
+              sv: 'GARAGE-DISCOT ÖVER: Akut mjukvarupatch stoppade 40 000 villabatterier från att motarbeta 50,00 Hz!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Kick All Home Batteries Off FCR Market Until Next Month',
+          sv: 'Släng ut alla villabatterier från stödtjänstmarknaden i en månad',
+        },
+        tooltip: {
+          en: 'Free, but -9% Public Approval as furious battery owners flood LinkedIn!',
+          sv: 'Gratis, men -9% Folkets Tålamod när rasande batteriägare skriver långa inlägg på LinkedIn!',
+        },
+        effect: (s) => ({
+          publicApproval: Math.max(0, s.publicApproval - 9),
+          logHeadline: {
+            outlet: 'DI / LINKEDIN-RASERI',
+            severity: 'warn',
+            text: {
+              en: 'BATTERY BROS FURIOUS: SVK unplugs residential aggregators — "My 140,000-SEK garage box now earns 0.00 kr!"',
+              sv: 'LINKEDIN KOKAR: SVK stängde av villabatterierna — "Min batterivägg för 140 000 kr ger nu 0,00 kr i timmen!"',
+            },
+          },
+        }),
+      },
+    ],
+  },
 };
 
 export const NATIONAL_EVENTS: Record<NationalEventId, NationalEventDef> = {

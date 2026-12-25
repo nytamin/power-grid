@@ -21,9 +21,52 @@ import {
   NeighborTSOId,
   NewsItem,
   ReserveState,
+  ScheduledNationalEvent,
   WeatherId,
   ZoneId,
 } from '../types';
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildRandomizedEventTimeline(): ScheduledNationalEvent[] {
+  // Shuffle all national/weather events into random order across the campaign slots
+  // (keeping Kalle Anka 15:00 -> Christmas Ham 16:00 together wherever they land!)
+  const otherEvents = shuffleArray(
+    (Object.keys(NATIONAL_EVENTS) as NationalEventId[]).filter(
+      (id) => id !== 'kalle_anka_lull' && id !== 'christmas_ham_surge'
+    )
+  );
+  const insertPos = Math.floor(Math.random() * (otherEvents.length + 1));
+  const orderedIds: NationalEventId[] = [
+    ...otherEvents.slice(0, insertPos),
+    'kalle_anka_lull',
+    'christmas_ham_surge',
+    ...otherEvents.slice(insertPos),
+  ];
+
+  let cursorTick = 9 + Math.floor(Math.random() * 5);
+  return orderedIds.map((eventId) => {
+    const durationTicks = eventId === 'kalle_anka_lull' ? 4 : 6 + Math.floor(Math.random() * 3);
+    const entry: ScheduledNationalEvent = {
+      startTick: cursorTick,
+      durationTicks,
+      eventId,
+    };
+    // Christmas ham surge starts immediately when Kalle Anka ends!
+    cursorTick +=
+      eventId === 'kalle_anka_lull'
+        ? durationTicks
+        : durationTicks + 7 + Math.floor(Math.random() * 5);
+    return entry;
+  });
+}
 
 export function getChapterForTick(tick: number) {
   for (let i = CHAPTERS.length - 1; i >= 0; i--) {
@@ -255,6 +298,9 @@ export function createInitialGameState(): GameState {
     },
   ];
 
+  const initialEventTimeline = buildRandomizedEventTimeline();
+  const initialDilemmaDeck = shuffleArray(Object.keys(SCRIPTED_DILEMMAS));
+
   const baseState: GameState = {
     tick: 0,
     speed: 1,
@@ -310,17 +356,20 @@ export function createInitialGameState(): GameState {
     weatherId: 'normal_autumn',
     activeNationalEvent: null,
     upcomingNationalEvent: {
-      id: CAMPAIGN_EVENT_TIMELINE[0].eventId,
-      startsInTicks: CAMPAIGN_EVENT_TIMELINE[0].startTick,
+      id: initialEventTimeline[0].eventId,
+      startsInTicks: initialEventTimeline[0].startTick,
     },
     nonIntuitiveTicks: 0,
     reactors: createInitialReactors(),
     zones: createInitialZones(),
     corridors: createInitialCorridors(),
     baselineZoneNetMW: { SE1: 1846, SE2: 4254, SE3: -2405, SE4: -3695 },
-    applicants: [...INITIAL_APPLICANTS],
+    applicants: shuffleArray(INITIAL_APPLICANTS),
     projects: INITIAL_PROJECTS.map((p) => ({ ...p })),
     activeDilemma: null,
+    dilemmaDeck: initialDilemmaDeck,
+    nextDilemmaTick: 14 + Math.floor(Math.random() * 6),
+    eventTimeline: initialEventTimeline,
     triggeredEvents: [],
     usedJokeIndices: [],
     news: initialNews,
@@ -923,7 +972,8 @@ export function stepSimulation(prev: GameState): GameState {
   }
 
   if (!s.endlessMode) {
-    const scheduledHit = CAMPAIGN_EVENT_TIMELINE.find((ev) => ev.startTick === s.tick);
+    const timeline = s.eventTimeline;
+    const scheduledHit = timeline.find((ev) => ev.startTick === s.tick);
     if (scheduledHit) {
       const def = NATIONAL_EVENTS[scheduledHit.eventId];
       s.activeNationalEvent = {
@@ -942,7 +992,7 @@ export function stepSimulation(prev: GameState): GameState {
       );
     }
 
-    const nextUpcoming = CAMPAIGN_EVENT_TIMELINE.find((ev) => ev.startTick > s.tick);
+    const nextUpcoming = timeline.find((ev) => ev.startTick > s.tick);
     s.upcomingNationalEvent = nextUpcoming
       ? { id: nextUpcoming.eventId, startsInTicks: nextUpcoming.startTick - s.tick }
       : null;
@@ -1235,31 +1285,33 @@ export function stepSimulation(prev: GameState): GameState {
     }
   }
 
-  // 9. Scripted & Satirical Crisis Dilemmas across all 5 Chapters
+  // 9. Shuffled Random-Order Crisis Dilemmas (Kommunalt Veto, Vole, Anchor, Jellyfish, EU Raid, etc.)
   const valveUpgraded =
     s.projects.find((p) => p.id === 'oskarshamn-valve-upgrade')?.status === 'completed';
 
-  const schedule: Array<{ tick: number; id: keyof typeof SCRIPTED_DILEMMAS; skip?: boolean }> = [
-    { tick: 24, id: 'vole_and_foil_balloon' },
-    { tick: 46, id: 'datacenter_stampede_dec' },
-    { tick: 64, id: 'golden_eagle_veto' },
-    { tick: 76, id: 'fingrid_solidarity_call' },
-    { tick: 89, id: 'gavlebocken_400kv_fire' },
-    { tick: 110, id: 'baltic_anchor_drag' },
-    { tick: 128, id: 'oskarshamn_valve_january', skip: valveUpgraded },
-    { tick: 146, id: 'ei_vs_svk_mari_vite' },
-    { tick: 159, id: 'sportlov_malung_ev_queue' },
-    { tick: 170, id: 'solar_villa_revolt_2027' },
-    { tick: 179, id: 'mello_carola_wind_machine' },
-    { tick: 192, id: 'eu_bottleneck_raid' },
-  ];
-
-  for (const item of schedule) {
-    if (s.tick === item.tick && !item.skip && !s.triggeredEvents.includes(item.id)) {
-      s.activeDilemma = SCRIPTED_DILEMMAS[item.id];
-      s.triggeredEvents = [...s.triggeredEvents, item.id];
-      break;
+  if (s.tick >= s.nextDilemmaTick && !s.activeDilemma) {
+    let deck = [...s.dilemmaDeck];
+    if (deck.length === 0) {
+      // Reshuffle full deck (great for Endless mode too!)
+      deck = shuffleArray(Object.keys(SCRIPTED_DILEMMAS));
     }
+
+    // Skip reactor-fault dilemmas if player already upgraded the 1985 turbine valves & jellyfish filters!
+    while (
+      deck.length > 0 &&
+      valveUpgraded &&
+      (deck[0] === 'oskarshamn_valve_january' || deck[0] === 'ringhals_jellyfish')
+    ) {
+      deck.shift();
+    }
+
+    const nextId = deck.shift();
+    if (nextId && SCRIPTED_DILEMMAS[nextId]) {
+      s.activeDilemma = SCRIPTED_DILEMMAS[nextId];
+      s.triggeredEvents = [...s.triggeredEvents, nextId];
+    }
+    s.dilemmaDeck = deck;
+    s.nextDilemmaTick = s.tick + 13 + Math.floor(Math.random() * 7); // random 13..19 tick spacing
   }
 
   // 10. Win / Loss Checks
