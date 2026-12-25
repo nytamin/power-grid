@@ -1,15 +1,27 @@
 import {
   createInitialGameState,
+  evaluateCampaignGoals,
   recomputeInstantGridMetrics,
   stepSimulation,
 } from '../src/engine/simulation.ts';
 import { GameOutcome, GameState, NeighborTSOId, ZoneId } from '../src/types.ts';
 
-type Archetype = 'afk_coffee' | 'casual_reactive' | 'skilled_svk' | 'greedy_hoarder';
+type Archetype =
+  | 'afk_coffee'
+  | 'overproducer_populist'
+  | 'casual_reactive'
+  | 'skilled_svk'
+  | 'greedy_hoarder';
 
 interface RunMetrics {
   archetype: Archetype;
   outcome: GameOutcome;
+  grade: string;
+  goalsMet: number;
+  uptimePct: number;
+  avgSe4Price: number;
+  overprodCostMdr: number;
+  minVaultMdr: number;
   finalTick: number;
   minFreq: number;
   maxFreq: number;
@@ -66,6 +78,37 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
 
   const freq = state.frequencyHz;
   const imb = state.uncompensatedImbalanceMW;
+
+  if (archetype === 'overproducer_populist') {
+    // Cranks SE3/SE4 & northern production very high + Karlshamn to keep consumer prices dirt cheap,
+    // using mFRR Down & wind curtailment to keep 50 Hz alive while burning the treasury on overproduction!
+    const tooHigh = freq > 50.12;
+    state.productionThrottleByZone = {
+      SE1: tooHigh ? 74 : 96,
+      SE2: tooHigh ? 74 : 96,
+      SE3: 100,
+      SE4: 100,
+    };
+    state.karlshamnActive = true;
+    state.windCurtailmentPct = freq > 50.12 ? 60 : freq > 50.03 ? 35 : 0;
+    if (freq > 50.08) {
+      state.reserves = {
+        ...state.reserves,
+        mfrrByZone: { SE1: -450, SE2: -450, SE3: 0, SE4: 0 },
+      };
+    } else if (freq < 49.85) {
+      state.reserves = {
+        ...state.reserves,
+        mfrrByZone: { SE1: 0, SE2: 0, SE3: 300, SE4: 300 },
+      };
+    } else {
+      state.reserves = {
+        ...state.reserves,
+        mfrrByZone: { SE1: -200, SE2: -200, SE3: 0, SE4: 0 },
+      };
+    }
+    return recomputeInstantGridMetrics(state);
+  }
 
   if (archetype === 'casual_reactive') {
     const zOrder: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
@@ -161,23 +204,20 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
   // ARCHETYPE: 'skilled_svk'
   state.nordicPicassoPool = true;
 
-  // Conserve hydro reservoirs if <35% by leaning on mFRR, TSO countertrade, Karlshamn & targeted industrial demand caps
+  // Smart fiscal + frequency dispatch:
+  // Avoids wasteful overproduction (keeps SE1/SE2 hydro tight near 50.00 Hz, only runs expensive SE3/SE4 peak CHP or Karlshamn when truly needed!)
   const targetZone: ZoneId = state.culprit.culpritZone ?? 'SE3';
 
-  if (imb < -250) {
-    if (
-      state.hydroReservoirPct > 30 &&
-      (state.productionThrottleByZone.SE1 < 88 || state.productionThrottleByZone.SE2 < 88)
-    ) {
-      const add = clamp(Math.round(-imb / 240), 2, 14);
+  if (imb < -220) {
+    if (state.hydroReservoirPct > 28 && (state.productionThrottleByZone.SE1 < 86 || state.productionThrottleByZone.SE2 < 86)) {
+      const add = clamp(Math.round(-imb / 230), 2, 14);
       state.productionThrottleByZone = {
-        SE1: clamp(state.productionThrottleByZone.SE1 + add, 5, 95),
-        SE2: clamp(state.productionThrottleByZone.SE2 + add, 5, 95),
-        SE3: clamp(state.productionThrottleByZone.SE3 + add, 5, 92),
-        SE4: clamp(state.productionThrottleByZone.SE4 + add, 5, 92),
+        SE1: clamp(state.productionThrottleByZone.SE1 + add, 5, 90),
+        SE2: clamp(state.productionThrottleByZone.SE2 + add, 5, 90),
+        SE3: clamp(state.productionThrottleByZone.SE3 + Math.round(add * 0.6), 5, 82),
+        SE4: clamp(state.productionThrottleByZone.SE4 + Math.round(add * 0.6), 5, 82),
       };
     } else {
-      // Use mFRR Up + Nordic Mothandel + Karlshamn + targeted southern industrial demand reduction
       const curMfrr = state.reserves.mfrrTotalActiveMW;
       if (curMfrr <= state.reserves.mfrrUpMaxMW - 250) {
         state.reserves = {
@@ -188,7 +228,7 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
           },
         };
       }
-      if (imb < -700) {
+      if (imb < -650) {
         state.karlshamnActive = true;
         state.consumptionThrottleByZone = {
           ...state.consumptionThrottleByZone,
@@ -205,7 +245,8 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
         state.hvdcEpcActive = true;
       }
     }
-  } else if (imb > 250) {
+  } else if (imb > 160) {
+    // Promptly turn off costly peaking & scale back production to avoid overproduction drain!
     state.karlshamnActive = false;
     state.hvdcEpcActive = false;
     state.consumptionThrottleByZone = { SE1: 100, SE2: 100, SE3: 100, SE4: 100 };
@@ -215,19 +256,26 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
         mfrrByZone: { SE1: 0, SE2: 0, SE3: 0, SE4: 0 },
       };
     }
-    const sub = clamp(Math.round(imb / 240), 2, 15);
+    const sub = clamp(Math.round(imb / 210), 3, 16);
     state.productionThrottleByZone = {
       SE1: clamp(state.productionThrottleByZone.SE1 - sub, 5, 100),
       SE2: clamp(state.productionThrottleByZone.SE2 - sub, 5, 100),
-      SE3: clamp(state.productionThrottleByZone.SE3 - sub, 5, 100),
-      SE4: clamp(state.productionThrottleByZone.SE4 - sub, 5, 100),
+      SE3: clamp(state.productionThrottleByZone.SE3 - sub, 5, 55),
+      SE4: clamp(state.productionThrottleByZone.SE4 - sub, 5, 55),
     };
     if (imb > 900 || freq > 50.18) {
-      state.windCurtailmentPct = clamp(state.windCurtailmentPct + 20, 0, 65);
+      state.windCurtailmentPct = clamp(state.windCurtailmentPct + 18, 0, 65);
     }
   } else {
-    state.windCurtailmentPct = Math.max(0, state.windCurtailmentPct - 10);
-    // Restore curtailed industrial consumers once frequency stabilizes
+    // Calm equilibrium: shed expensive fuel & curtailment costs
+    state.windCurtailmentPct = Math.max(0, state.windCurtailmentPct - 12);
+    if (state.productionThrottleByZone.SE3 > 55 && imb > -80) {
+      state.productionThrottleByZone = {
+        ...state.productionThrottleByZone,
+        SE3: Math.max(55, state.productionThrottleByZone.SE3 - 6),
+        SE4: Math.max(55, state.productionThrottleByZone.SE4 - 6),
+      };
+    }
     state.consumptionThrottleByZone = {
       SE1: clamp(state.consumptionThrottleByZone.SE1 + 10, 20, 100),
       SE2: clamp(state.consumptionThrottleByZone.SE2 + 10, 20, 100),
@@ -235,6 +283,7 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
       SE4: clamp(state.consumptionThrottleByZone.SE4 + 10, 20, 100),
     };
     if (freq > 49.94) {
+      state.karlshamnActive = false;
       state.hvdcEpcActive = false;
       (['NO_STATNETT', 'DK_ENERGINET', 'FI_FINGRID'] as NeighborTSOId[]).forEach((nId) => {
         state.neighbors = {
@@ -262,22 +311,22 @@ function applyBotPolicy(s: GameState, archetype: Archetype): GameState {
     state.publicApproval = Math.min(100, state.publicApproval + 4);
   }
 
-  // Smart upgrade investments when cash allows (keep 15 Mdr reserve)
+  // Smart upgrade investments when cash allows (keep 12 Mdr reserve, prioritize southern price & Snitt relief!)
   const buildingNow = state.projects.filter((p) => p.status === 'building').length;
-  if (buildingNow < 2 && state.tick % 5 === 0) {
+  if (buildingNow < 2 && state.tick % 4 === 0) {
     const priorityIds = [
+      'baltic-phase-shifter-ring',
       'radar-bribe-package',
+      'nordsyd-paketet',
+      'baltic-offshore-wind',
       'arne-weise-tv-ai',
       'oskarshamn-valve-upgrade',
       'bess-svangmassa',
       'lkab-mine-pumped-hydro',
-      'nordsyd-paketet',
-      'baltic-offshore-wind',
-      'baltic-phase-shifter-ring',
     ];
     const nextProj = priorityIds
       .map((id) => state.projects.find((p) => p.id === id))
-      .find((p) => p && p.status === 'available' && p.costMdr <= state.bottleneckMdr - 15);
+      .find((p) => p && p.status === 'available' && p.costMdr <= state.bottleneckMdr - 12);
     if (nextProj) {
       state.bottleneckMdr -= nextProj.costMdr;
       state.projects = state.projects.map((p) =>
@@ -338,9 +387,17 @@ function runSingleSimulation(archetype: Archetype): RunMetrics {
     'minuspris_bastu_bonanza',
   ];
 
+  const evalRes = evaluateCampaignGoals(s);
+
   return {
     archetype,
     outcome: s.outcome,
+    grade: evalRes.grade,
+    goalsMet: evalRes.metCount,
+    uptimePct: evalRes.uptimePct,
+    avgSe4Price: evalRes.avgSe4PriceOre,
+    overprodCostMdr: s.metrics.totalOverprodCostMdr,
+    minVaultMdr: s.metrics.minVaultMdr,
     finalTick: s.tick,
     minFreq,
     maxFreq,
@@ -365,6 +422,7 @@ function runSingleSimulation(archetype: Archetype): RunMetrics {
 
 const ARCHETYPES: Archetype[] = [
   'afk_coffee',
+  'overproducer_populist',
   'casual_reactive',
   'skilled_svk',
   'greedy_hoarder',
@@ -380,9 +438,11 @@ for (const arch of ARCHETYPES) {
   }
 
   const counts: Record<string, number> = {};
+  const grades: Record<string, number> = {};
   const deathEvents: Record<string, number> = {};
   for (const r of results) {
     counts[r.outcome] = (counts[r.outcome] ?? 0) + 1;
+    grades[r.grade] = (grades[r.grade] ?? 0) + 1;
     if (r.outcome !== 'won_campaign') {
       const key = `${r.deathWeather} + ${r.deathNationalEvent}`;
       deathEvents[key] = (deathEvents[key] ?? 0) + 1;
@@ -393,18 +453,18 @@ for (const arch of ARCHETYPES) {
     (results.reduce((a, r) => a + fn(r), 0) / results.length).toFixed(1);
 
   console.log(`--- Archetype: ${arch.toUpperCase()} (${RUNS_PER_ARCHETYPE} runs) ---`);
-  console.log(`Outcomes:`, JSON.stringify(counts));
+  console.log(`Outcomes:`, JSON.stringify(counts), '| Grades:', JSON.stringify(grades));
   console.log(
-    `Avg Tick: ${avg((r) => r.finalTick)}/205 | Freq Range: [${avg((r) => r.minFreq)} .. ${avg((r) => r.maxFreq)} Hz]`
+    `Avg Tick: ${avg((r) => r.finalTick)}/205 | Uptime: ${avg((r) => r.uptimePct)}% | Avg SE4: ${avg((r) => r.avgSe4Price)} öre | Overprod Cost: ${avg((r) => r.overprodCostMdr)} Mdr`
   );
   console.log(
-    `Hydro Reservoir: min=${avg((r) => r.minReservoir)}%, end=${avg((r) => r.finalReservoir)}% | Vault: peak=${avg((r) => r.maxVaultMdr)} Mdr, end=${avg((r) => r.finalVaultMdr)} Mdr`
+    `Hydro Reservoir: min=${avg((r) => r.minReservoir)}%, end=${avg((r) => r.finalReservoir)}% | Vault: min=${avg((r) => r.minVaultMdr)}, peak=${avg((r) => r.maxVaultMdr)}, end=${avg((r) => r.finalVaultMdr)} Mdr`
   );
   console.log(
     `Public Approval: min=${avg((r) => r.minApproval)}%, end=${avg((r) => r.finalApproval)}% | Max EU Fury: ${avg((r) => r.maxEuFury)}% | Oil: ${avg((r) => r.oilBurnedK)}k L`
   );
   console.log(
-    `Spot Spread: SE1 min=${avg((r) => r.minSe1Price)} öre, SE4 peak=${avg((r) => r.maxSe4Price)} öre | Upgrades: ${avg((r) => r.upgradesBuilt)} (${avg((r) => r.upgradesFailedOrTwisted)} twist/fail) | Dilemmas: ${avg((r) => r.dilemmasSeen)}`
+    `Spot Spread: SE1 min=${avg((r) => r.minSe1Price)} öre, SE4 peak=${avg((r) => r.maxSe4Price)} öre | Upgrades: ${avg((r) => r.upgradesBuilt)} (${avg((r) => r.upgradesFailedOrTwisted)} twist/fail) | Goals Met: ${avg((r) => r.goalsMet)}/4`
   );
   const sitCounts: Record<string, number> = {};
   for (const r of results) {

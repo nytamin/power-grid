@@ -273,3 +273,22 @@ Applied the 9-pass `unslop` design system (CC-BY-4.0, Damir Sokolovsky `@heydami
 - **4 Zonal Production Sliders (`SE1–SE4`, `5%–100%`):** Split controllable generation into four independent bidding-zone faders (`SE1 · Luleälven`, `SE2 · Indalsälven`, `SE3 · Central hydro & CHP`, `SE4 · South hydro & CHP`). High southern dispatch (`>55%` in `SE3`/`SE4`) ramps local bio-CHP and peaking turbines directly south of `Snitt 2`/`Snitt 4` bottlenecks (with marginal fuel cost), while low dispatch (`<40%`) curtails local wind alongside hydro.
 - **4 Zonal Large-Consumer Demand Sliders (`SE1–SE4`, `20%–100%`):** Added dedicated per-zone large-consumer load caps (`SE1` mines & AI server halls `62%` industrial share, `SE2` pulp & smelters `48%`, `SE3` heavy manufacturing `34%`, `SE4` chemical & ports `32%`, plus `100%` of newly connected industrial applicants). Forcing large consumers below `100%` immediately reduces zone and national consumption, relieves `Snitt` congestion, and triggers interruption compensation (`-0.11 Mdr/1,000 MW/t` past a `250 MW` flex deadband) plus union/industry approval strain.
 - **Coupled Nord Pool Merit-Order Pricing:** Upgraded `SE1–SE4` spot-price calculation so water value (`vattenvärde` rising as reservoirs drain), marginal dispatch throttle, wind penetration, uncongested `Snitt` price convergence, congested `Snitt` price splitting, and industrial demand curtailment all realistically shift clearing prices (`öre/kWh`) in real time.
+
+
+---
+
+## 12. Iteration 10 — Monetary Loop, Overproduction Costs, Winter Mandate Goals & Operator Handbook
+
+- **Full Live P&L Cashflow (`CashflowBreakdown`):**
+  - *Revenues:* Grid transmission tariff (scales with actually served demand `totalDemandMW`) + bottleneck spread revenue (`Snitt 1/2/4` & EU export spreads).
+  - *Expenses:* Overproduction & dumping cost (uncompensated surplus `>240 MW`, negative spot prices `<0 öre`, and actively pushing `SE1`/`SE2` hydro `>62%` into already-congested northern `Snitt`s), marginal southern peak CHP/turbine fuel (`SE3`/`SE4` `>58%`), Karlshamnsverket bunker oil (`-0.24 Mdr/t`), EU Art. 13 wind curtailment compensation, ancillary reserves (`mFRR`, `FCR-D`, `Mothandel`, `HVDC EPC`), and large-consumer curtailment compensation.
+  - *The Core Economic Trade-Off:* Pushing production high lowers public spot prices (`öre/kWh`) and boosts Public Approval, **but** drains the treasury and hydro reservoirs. Treasury starts at `46.0 Mdr SEK`, allows emergency *Riksgälden* debt below `0 Mdr`, and triggers **`lost_bankrupt`** (*Riksrevisionen* receivership + 4 new politician press excuses) at **`-15.0 Mdr SEK`**.
+- **4 Winter Mandate Goals & Operator Grade (`S / A / B / C / D / F`):**
+  - Tracked live in the header `Goals` / `Mål` popover (alongside full per-tick P&L) and graded on Spring Thaw: `50.00 Hz uptime >= 75% (±0.20 Hz)`, `Avg SE4 <= 380 öre/kWh`, `>= 4 modernized grid upgrades`, and `Fiscal solvency >= 12 Mdr SEK`.
+- **500-Run Monte Carlo Verification (`5 archetypes × 100 runs`):**
+  - `AFK_COFFEE`: `0%` wins (`65%` low-Hz blackout, `35%` high-Hz trip).
+  - `OVERPRODUCER_POPULIST`: `0%` wins (`19%` **Bankrupt**, `64%` reservoir-exhaustion blackout, `17%` high-Hz trip; avg `58.1 Mdr` wasted on overproduction while holding cheap `333 öre` SE4 and `77%` public approval).
+  - `CASUAL_REACTIVE`: `54%` wins (`35%` Fired by Public, `10%` Blackout, `1%` Bankrupt; grades `A: 5, B: 8, C: 17, D: 24, F: 46`).
+  - `SKILLED_SVK`: `100%` wins (`S: 5, A: 28, B: 64, C: 2, D: 1`; min vault `10.1 Mdr`, end vault `29.8 Mdr`).
+  - `GREEDY_HOARDER`: `0%` wins (`52%` EU ACER Takeover, `48%` Blackout).
+- **Expanded 3-Tab Operator Handbook (`H`):** Added *Goals & trilemma*, *Economy & pricing strategy* (explaining the overproduction trap, bottleneck paradox, and industrial curtailment tactics), and *Reserves & shortcuts*.

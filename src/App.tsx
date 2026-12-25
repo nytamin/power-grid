@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Check,
   ChevronUp,
   FastForward,
   Globe,
@@ -10,6 +11,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Target,
   Volume2,
   VolumeX,
   X,
@@ -23,7 +25,9 @@ import { SwedenMap } from './components/SwedenMap';
 import { CHAPTERS, NATIONAL_EVENTS } from './data/gameData';
 import {
   appendNews,
+  BANKRUPTCY_LIMIT_MDR,
   createInitialGameState,
+  evaluateCampaignGoals,
   formatSimClock,
   getChapterForTick,
   recomputeInstantGridMetrics,
@@ -46,6 +50,8 @@ export const App: React.FC = () => {
   const [muted, setMuted] = useState<boolean>(false);
   const [selectedZone, setSelectedZone] = useState<ZoneId>('SE3');
   const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const [guideTab, setGuideTab] = useState<'goals' | 'economy' | 'reserves'>('goals');
+  const [mandateOpen, setMandateOpen] = useState<boolean>(false);
   const [logOpen, setLogOpen] = useState<boolean>(false);
   const [state, setState] = useState<GameState>(() => createInitialGameState());
   const lastPlaySpeedRef = useRef<Exclude<SimSpeed, 0>>(1);
@@ -74,6 +80,7 @@ export const App: React.FC = () => {
   }, [state.speed, guideOpen, state.activeDilemma, state.outcome]);
 
   const chapter = getChapterForTick(state.tick);
+  const evaluation = evaluateCampaignGoals(state);
   const campaignPct = Math.min(
     100,
     Math.round((state.tick / CHAPTERS[CHAPTERS.length - 1].endTick) * 100)
@@ -762,6 +769,11 @@ export const App: React.FC = () => {
         setGuideOpen(false);
         return;
       }
+      if (mandateOpen) {
+        e.preventDefault();
+        setMandateOpen(false);
+        return;
+      }
       if (logOpen) {
         e.preventDefault();
         setLogOpen(false);
@@ -910,6 +922,154 @@ export const App: React.FC = () => {
 
           {/* Right Controls: Shift Clock, Simulation Speed & Keycaps, Manual, Language, Audio, Reset */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Winter Mandate & Live P&L Popover Trigger */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMandateOpen((o) => !o)}
+                className="h-8 px-3 rounded-[8px] bg-[#19191b] border border-white/[0.08] hover:border-white/[0.18] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-2 transition-colors duration-150 ease-desk cursor-pointer"
+                title={
+                  lang === 'sv'
+                    ? 'Visa vintermål och live-kassaflöde (P&L)'
+                    : 'View winter mandate goals and live cashflow (P&L)'
+                }
+              >
+                <Target className="w-4 h-4 stroke-[1.5] text-[#85858b]" />
+                <span className="hidden md:inline">{lang === 'sv' ? 'Mål' : 'Goals'}</span>
+                <span className="font-mono text-[11px] text-[#ededed]">
+                  {evaluation.metCount}/4
+                </span>
+                <span
+                  className={`font-mono text-[11px] font-medium ${
+                    evaluation.grade === 'S' || evaluation.grade === 'A'
+                      ? 'text-[#4ade80]'
+                      : evaluation.grade === 'B' || evaluation.grade === 'C'
+                        ? 'text-[#eab308]'
+                        : 'text-[#f87171]'
+                  }`}
+                >
+                  {evaluation.grade}
+                </span>
+              </button>
+
+              {mandateOpen && (
+                <div className="absolute right-0 mt-2 w-80 desk-panel border-white/[0.16] p-4 space-y-3 z-50 animate-desk-enter">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+                    <span className="text-xs font-medium text-[#ededed]">
+                      {lang === 'sv' ? 'Vintermandat & ekonomi' : 'Winter mandate & live P&L'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMandateOpen(false)}
+                      className="p-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] cursor-pointer"
+                    >
+                      <X className="w-4 h-4 stroke-[1.5]" />
+                    </button>
+                  </div>
+
+                  {/* 4 Mandate Goals */}
+                  <div className="space-y-1">
+                    {evaluation.goals.map((g) => (
+                      <div
+                        key={g.id}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[6px] bg-[#19191b] border border-white/[0.06] text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {g.met ? (
+                            <Check className="w-4 h-4 stroke-[1.5] text-[#4ade80] shrink-0" />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#85858b] mx-1 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-[#ededed] truncate">{g.label[lang]}</div>
+                            <div className="text-[11px] text-[#85858b] truncate">
+                              {g.target[lang]}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono text-[11px] font-medium shrink-0 ${
+                            g.met ? 'text-[#4ade80]' : 'text-[#a1a1a6]'
+                          }`}
+                        >
+                          {g.currentText}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Live Cashflow P&L Breakdown */}
+                  <div className="desk-well p-3 space-y-1 font-mono text-[11px]">
+                    <div className="flex justify-between text-[#a1a1a6] pb-1 border-b border-white/[0.08]">
+                      <span>{lang === 'sv' ? 'Kassaflöde / tick' : 'Cashflow / tick'}</span>
+                      <span
+                        className={
+                          state.cashflow.netPerTickMdr < 0 ? 'text-[#f87171]' : 'text-[#4ade80]'
+                        }
+                      >
+                        {state.cashflow.netPerTickMdr >= 0
+                          ? `+${state.cashflow.netPerTickMdr.toFixed(2)}`
+                          : state.cashflow.netPerTickMdr.toFixed(2)}{' '}
+                        Mdr
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#a1a1a6]">
+                      <span>{lang === 'sv' ? 'Stamnätsavgift' : 'Grid tariff'}</span>
+                      <span className="text-[#4ade80]">
+                        +{state.cashflow.tariffRevenueMdr.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#a1a1a6]">
+                      <span>{lang === 'sv' ? 'Flaskhalsintäkt' : 'Bottleneck spreads'}</span>
+                      <span className="text-[#4ade80]">
+                        +{state.cashflow.bottleneckRevenueMdr.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#a1a1a6]">
+                      <span>{lang === 'sv' ? 'Överprod / dumpning' : 'Overprod & dumping'}</span>
+                      <span
+                        className={
+                          state.cashflow.overprodCostMdr > 0.12
+                            ? 'text-[#f87171]'
+                            : 'text-[#85858b]'
+                        }
+                      >
+                        -{state.cashflow.overprodCostMdr.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#a1a1a6]">
+                      <span>{lang === 'sv' ? 'Toppkraft & olja' : 'Peak fuel & wind comp'}</span>
+                      <span
+                        className={
+                          state.cashflow.dispatchCostMdr > 0.15
+                            ? 'text-[#eab308]'
+                            : 'text-[#85858b]'
+                        }
+                      >
+                        -{state.cashflow.dispatchCostMdr.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#a1a1a6]">
+                      <span>{lang === 'sv' ? 'Reserver & mothandel' : 'Reserves & TSOs'}</span>
+                      <span className="text-[#85858b]">
+                        -{state.cashflow.ancillaryCostMdr.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#a1a1a6]">
+                      <span>{lang === 'sv' ? 'Industriersättning' : 'Curtailment payout'}</span>
+                      <span className="text-[#85858b]">
+                        -{state.cashflow.curtailmentCostMdr.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#85858b] pt-1 border-t border-white/[0.08]">
+                      <span>{lang === 'sv' ? 'Insolvensgräns' : 'Insolvency limit'}</span>
+                      <span>{BANKRUPTCY_LIMIT_MDR.toFixed(0)} Mdr</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Shift Clock & Campaign Progress */}
             <div className="h-8 bg-[#19191b] border border-white/[0.08] rounded-[8px] px-3 text-xs font-mono flex items-center gap-2">
               <span className="text-[#ededed] font-medium">{formatSimClock(state.tick)}</span>
@@ -1040,7 +1200,7 @@ export const App: React.FC = () => {
           culprit={state.culprit}
           zones={state.zones}
           bottleneckMdr={state.bottleneckMdr}
-          bottleneckRatePerTick={state.bottleneckRatePerTick}
+          cashflow={state.cashflow}
           publicApproval={state.publicApproval}
           tsoGoodwill={state.tsoGoodwill}
           euFury={state.euFury}
@@ -1203,16 +1363,23 @@ export const App: React.FC = () => {
         )}
       </footer>
 
-      {/* OPERATOR GUIDE & KEYBOARD SHORTCUTS MODAL */}
+      {/* EXPANDED 3-TAB OPERATOR HANDBOOK & STRATEGY MANUAL */}
       {guideOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="max-w-xl w-full desk-panel border-white/[0.16] p-6 space-y-4 animate-desk-enter">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-              <h2 className="text-base font-semibold text-[#ededed]">
-                {lang === 'sv'
-                  ? 'Operatörsmanual · Sundbyberg'
-                  : 'Operator guide · Sundbyberg desk'}
-              </h2>
+          <div className="max-w-2xl w-full max-h-[90vh] flex flex-col desk-panel border-white/[0.16] p-6 space-y-4 animate-desk-enter">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3 shrink-0">
+              <div>
+                <h2 className="text-base font-semibold text-[#ededed]">
+                  {lang === 'sv'
+                    ? 'Operatörshandbok · Kontrollrum Sundbyberg'
+                    : 'Operator handbook · Sundbyberg control desk'}
+                </h2>
+                <p className="text-xs text-[#85858b] mt-0.5">
+                  {lang === 'sv'
+                    ? 'Så tänker du kring elnätets trilemma: frekvens, elpriser och statsfinanser'
+                    : 'How to think about Sweden’s grid trilemma: frequency, spot prices, and treasury'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setGuideOpen(false)}
@@ -1222,126 +1389,269 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            <div className="space-y-2 text-xs text-[#a1a1a6] leading-relaxed">
-              <div className="desk-card p-3">
-                <span className="font-medium text-[#ededed]">
-                  {lang === 'sv' ? '1. Håll 50,00 Hz' : '1. Hold 50.00 Hz'}
-                </span>{' '}
-                —{' '}
-                {lang === 'sv'
-                  ? 'Produktion, grannutbyte och reserver måste balansera förbrukningen. Ligger nätet under 49,50 Hz eller över 50,50 Hz i 8 tick löser reläskydden ut hela Sverige.'
-                  : 'Generation, cross-border flows, and reserves must match demand. Staying below 49.50 Hz or above 50.50 Hz for 8 ticks trips national protection relays.'}
-              </div>
-              <div className="desk-card p-3">
-                <span className="font-medium text-[#ededed]">
-                  {lang === 'sv' ? '2. FCR, aFRR och manuell mFRR' : '2. FCR, aFRR, and manual mFRR'}
-                </span>{' '}
-                —{' '}
-                {lang === 'sv'
-                  ? 'FCR-N (±226 MW) och FCR-D (+547/-528 MW) fångar plötsliga störningar automatiskt. Se vilket elområde (SE1–SE4) som driver avvikelsen och justera vattenkraften eller ropa av manuell mFRR i rätt zon.'
-                  : 'FCR-N (±226 MW) and FCR-D (+547/-528 MW) arrest sudden shocks automatically. Inspect which zone (SE1–SE4) drives the drift, then adjust hydro or dispatch manual mFRR in that zone.'}
-              </div>
-              <div className="desk-card p-3">
-                <span className="font-medium text-[#ededed]">
-                  {lang === 'sv'
-                    ? '3. Grann-TSO:er och flaskhalsintäkter'
-                    : '3. Neighboring TSOs and bottleneck vault'}
-                </span>{' '}
-                —{' '}
-                {lang === 'sv'
-                  ? 'Trånga 1950-talssnitt pressar upp sydpriserna men fyller flaskhalskassan. Investera i nätplanen, betala ut elstöd eller kör mothandel (±350 MW) med Statnett, Fingrid och Energinet.'
-                  : 'Congested 1950s trunk corridors spike southern prices while filling the bottleneck vault. Invest in grid upgrades, fund household relief, or countertrade (±350 MW) with neighboring TSOs.'}
-              </div>
-
-              {/* Keyboard Shortcuts Cheat-Sheet */}
-              <div className="desk-well p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-medium text-[#ededed]">
-                  <Keyboard className="w-4 h-4 stroke-[1.5] text-[#85858b]" />
-                  <span>{lang === 'sv' ? 'Kortkommandon' : 'Desk shortcuts'}</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'Pausa / spela' : 'Pause / resume'}
-                    </span>
-                    <kbd className="desk-keycap">Space</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'Hastighet 0.5x · 1x · 2x' : 'Speed 0.5x · 1x · 2x'}
-                    </span>
-                    <div className="flex gap-1">
-                      <kbd className="desk-keycap">1</kbd>
-                      <kbd className="desk-keycap">2</kbd>
-                      <kbd className="desk-keycap">3</kbd>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'Välj SE1–SE4' : 'Select SE1–SE4'}
-                    </span>
-                    <div className="flex gap-1">
-                      <kbd className="desk-keycap">Q</kbd>
-                      <kbd className="desk-keycap">W</kbd>
-                      <kbd className="desk-keycap">E</kbd>
-                      <kbd className="desk-keycap">R</kbd>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv'
-                        ? 'Zonens produktion (Shift = förbrukning)'
-                        : 'Zone production (Shift = demand cap)'}
-                    </span>
-                    <div className="flex gap-1">
-                      <kbd className="desk-keycap">↑</kbd>
-                      <kbd className="desk-keycap">↓</kbd>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'mFRR ±150 MW · Nollställ' : 'mFRR ±150 MW · Reset'}
-                    </span>
-                    <div className="flex gap-1">
-                      <kbd className="desk-keycap">+</kbd>
-                      <kbd className="desk-keycap">-</kbd>
-                      <kbd className="desk-keycap">0</kbd>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">Karlshamnsverket</span>
-                    <kbd className="desk-keycap">K</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'PICASSO-pool · Ljud' : 'PICASSO pool · Audio'}
-                    </span>
-                    <div className="flex gap-1">
-                      <kbd className="desk-keycap">P</kbd>
-                      <kbd className="desk-keycap">M</kbd>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#a1a1a6]">
-                      {lang === 'sv' ? 'Språk · Logg · Manual' : 'Language · Log · Guide'}
-                    </span>
-                    <div className="flex gap-1">
-                      <kbd className="desk-keycap">L</kbd>
-                      <kbd className="desk-keycap">N</kbd>
-                      <kbd className="desk-keycap">H</kbd>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            {/* 3 Handbook Tabs */}
+            <div className="grid grid-cols-3 gap-1 bg-[#19191b] p-1 rounded-[10px] border border-white/[0.08] shrink-0">
+              {(
+                [
+                  { id: 'goals', en: 'Goals & trilemma', sv: 'Mål & trilemma' },
+                  { id: 'economy', en: 'Economy & pricing', sv: 'Ekonomi & taktik' },
+                  { id: 'reserves', en: 'Reserves & keys', sv: 'Reserver & tangenter' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setGuideTab(t.id)}
+                  className={`h-8 px-2 rounded-[6px] text-xs font-medium transition-colors duration-150 ease-desk cursor-pointer ${
+                    guideTab === t.id
+                      ? 'bg-[#232325] text-[#ededed] border border-white/[0.14]'
+                      : 'text-[#85858b] hover:text-[#ededed]'
+                  }`}
+                >
+                  {t[lang]}
+                </button>
+              ))}
             </div>
 
-            <div className="pt-1 flex justify-end">
+            {/* Scrollable Handbook Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto desk-scroll pr-1 space-y-3 text-xs text-[#a1a1a6] leading-relaxed">
+              {guideTab === 'goals' && (
+                <>
+                  <div className="desk-card p-3 space-y-1">
+                    <div className="font-medium text-[#ededed]">
+                      {lang === 'sv' ? 'Spelets kärna: Det svenska eltrilemmat' : 'The core loop: Sweden’s grid trilemma'}
+                    </div>
+                    <p>
+                      {lang === 'sv'
+                        ? 'Du styr Sveriges stamnät genom fem vintermånader (Okt 2026–Feb 2027). Att bara undvika strömavbrott räcker inte för toppbetyg — du dras ständigt mellan tre motstridiga krafter: hålla 50,00 Hz, hålla nere södra Sveriges elpriser för hushållen och hålla Svenska kraftnäts kassa solvent samtidigt som du bygger bort 1950-talets flaskhalsar.'
+                        : 'You run Sweden’s transmission grid across five winter months (Oct 2026–Feb 2027). Simply avoiding a blackout is only survival — every shift pulls you between three competing forces: holding 50.00 Hz, keeping southern spot prices affordable for households, and keeping SVK’s treasury solvent while modernizing 1950s trunk corridors.'}
+                    </p>
+                  </div>
+
+                  <div className="desk-card p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-[#ededed]">
+                        {lang === 'sv'
+                          ? '4 vintermål (ger slutbetyg S–D)'
+                          : '4 winter mandate goals (graded S–D at spring thaw)'}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#eab308]">
+                        {evaluation.metCount}/4 · {lang === 'sv' ? 'Nu:' : 'Now:'} {evaluation.grade}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {evaluation.goals.map((g) => (
+                        <div
+                          key={g.id}
+                          className="bg-[#141415] border border-white/[0.06] rounded-[8px] px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[#ededed] font-medium truncate">{g.label[lang]}</div>
+                            <div className="text-[11px] text-[#85858b] truncate">{g.target[lang]}</div>
+                          </div>
+                          <span
+                            className={`font-mono text-[11px] shrink-0 ${
+                              g.met ? 'text-[#4ade80]' : 'text-[#a1a1a6]'
+                            }`}
+                          >
+                            {g.currentText}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="desk-well p-3 space-y-1.5">
+                    <div className="font-medium text-[#ededed]">
+                      {lang === 'sv' ? '5 sätt skiftet kan sluta i förtid' : '5 ways your shift ends early'}
+                    </div>
+                    <ul className="space-y-1 text-[11px] text-[#a1a1a6]">
+                      <li>
+                        <span className="text-[#ededed] font-medium">
+                          {lang === 'sv' ? 'Under- eller överfrekvens:' : 'Blackout (<49.50 or >50.50 Hz):'}
+                        </span>{' '}
+                        {lang === 'sv'
+                          ? '8 tick utanför 49,50–50,50 Hz löser ut rikets reläskydd.'
+                          : '8 ticks outside 49.50–50.50 Hz trips national protection relays.'}
+                      </li>
+                      <li>
+                        <span className="text-[#ededed] font-medium">
+                          {lang === 'sv' ? 'Folkets tålamod (0%):' : 'Public revolt (0%):'}
+                        </span>{' '}
+                        {lang === 'sv'
+                          ? 'Långvariga 500+ öre-priser i SE4, MFK-släckningar eller kassahamstring får energiministern att sparka dig.'
+                          : 'Sustained 500+ öre SE4 spikes, MFK blackouts, or vault hoarding get you dismissed live on TV.'}
+                      </li>
+                      <li>
+                        <span className="text-[#ededed] font-medium">
+                          {lang === 'sv' ? 'EU / ACER-tryck (100%):' : 'EU / ACER intervention (100%):'}
+                        </span>{' '}
+                        {lang === 'sv'
+                          ? 'Ensidigt "tekniskt underhåll" på utlandskablarna får Bryssel att tvångsförvalta SVK.'
+                          : 'Unilateral export-cable throttling triggers Brussels market administration.'}
+                      </li>
+                      <li>
+                        <span className="text-[#ededed] font-medium">
+                          {lang === 'sv' ? 'Insolvens (-15 Mdr kr):' : 'Insolvency (-15 Mdr SEK):'}
+                        </span>{' '}
+                        {lang === 'sv'
+                          ? 'Dyr överproduktion, oljeeldning och ersättningar som tömmer kassan under -15 Mdr ger Riksrevisionen nycklarna.'
+                          : 'Chronic overproduction dumping, peak oil, and balancing payouts pushing debt past -15 Mdr triggers receivership.'}
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              )}
+
+              {guideTab === 'economy' && (
+                <>
+                  <div className="desk-card p-3 space-y-1">
+                    <div className="font-medium text-[#ededed]">
+                      {lang === 'sv'
+                        ? '1. Överproduktionsfällan (billig el kostar oss dyrt)'
+                        : '1. The overproduction trap (cheap public power costs SVK dearly)'}
+                    </div>
+                    <p>
+                      {lang === 'sv'
+                        ? 'Att dra upp produktionen högt i SE1–SE4 pressar ner elpriserna och gör hushållen nöjda — men det slår hårt mot kassan. Överproduktion över 50,00 Hz, negativa priser (<0 öre), norrländsk vattenkraft som trycks mot ett redan fullt Snitt 2 (>62%) samt toppkraft i SE3/SE4 (>58%) kostar stora miljardbelopp per tick och tömmer dessutom vattenmagasinen.'
+                        : 'Cranking production high across SE1–SE4 pushes spot prices down and boosts public approval — but drains your treasury fast. Uncompensated surplus above 50.00 Hz, negative-price dumping (<0 öre), pushing SE1/SE2 hydro >62% into a congested Snitt 2, and running expensive SE3/SE4 peaking turbines (>58%) burn billions per tick and empty hydro reservoirs.'}
+                    </p>
+                  </div>
+
+                  <div className="desk-card p-3 space-y-1">
+                    <div className="font-medium text-[#ededed]">
+                      {lang === 'sv'
+                        ? '2. Flaskhalsparadoxen & när du ska investera'
+                        : '2. The bottleneck paradox & how to spend wisely'}
+                    </div>
+                    <p>
+                      {lang === 'sv'
+                        ? 'Du tjänar grundintäkter på överförd förbrukning plus flaskhalsintäkter när priset skiljer sig mellan norr och söder. Ironiskt nog blir kassan fetast när södra Sverige lider. Investera de tidiga miljarderna i Nätplan-projekt (t.ex. Nordsyd, Fasvridare, Havsvind SE4 och BESS) så att du både sänker SE4-priset långsiktigt och slipper elda olja i januari.'
+                        : 'You earn steady transmission tariff revenue on served demand plus bottleneck spread income whenever Snitt 1/2/4 congest. Ironically, your vault grows fastest when Skåne hurts. Reinvest early bottleneck revenue into grid upgrades (Nordsyd, Phase Shifters, Baltic Wind, BESS) to permanently crush SE4 price spikes without burning oil in January.'}
+                    </p>
+                  </div>
+
+                  <div className="desk-card p-3 space-y-1">
+                    <div className="font-medium text-[#ededed]">
+                      {lang === 'sv'
+                        ? '3. Storförbrukare (Förbrukning-fliken) vs Karlshamn vs TSO:er'
+                        : '3. Large-consumer caps vs. Karlshamn vs. neighboring TSOs'}
+                    </div>
+                    <p>
+                      {lang === 'sv'
+                        ? 'Vid pristoppar eller reaktorbortfall i SE3/SE4 är riktad nedreglering av storförbrukare ett starkt precisionsverktyg: det kapar omedelbart både förbrukning och lokalt spotpris utan att släcka bostadsområden (MFK). Men återställ storförbrukarna mot 100% när krisen lugnat sig, annars växer avbrottsersättningen och fackens kritik. Aktivera Nordisk PICASSO-pool (P) tidigt för större gratis aFRR och lägre EU-tryck.'
+                        : 'During price spikes or SE3 reactor trips, cutting large industrial consumers on the Demand tab is a surgical tool: it immediately relieves Snitt congestion and drops SE3/SE4 spot prices without residential MFK blackouts. Restore industry toward 100% once stable to stop interruption payouts and union backlash. Enable Nordic PICASSO Pool (P) early for larger aFRR and lower EU fury.'}
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {guideTab === 'reserves' && (
+                <>
+                  <div className="desk-card p-3 space-y-1.5">
+                    <div className="font-medium text-[#ededed]">
+                      {lang === 'sv'
+                        ? 'Svenska kraftnäts tre försvarslinjer (2026 års volymer)'
+                        : 'SVK’s three-tier frequency defense (2026 volumes)'}
+                    </div>
+                    <p>
+                      {lang === 'sv'
+                        ? 'FCR-N (±226 MW) och FCR-D (+547/-528 MW) bromsar plötsliga störningar automatiskt. aFRR (+97/-124 MW, eller +240/-290 MW i PICASSO-pool) återställer frekvensen gradvis. När obalansen består, kolla ΔHz-raden för att se vilket elområde (SE1–SE4) som orsakar felet och agera där med zonens produktions-/förbrukningsreglage eller manuell mFRR (+1 300/-1 155 MW).'
+                        : 'FCR-N (±226 MW) and FCR-D (+547/-528 MW) arrest sudden shocks automatically. aFRR (+97/-124 MW, or +240/-290 MW pooled via PICASSO) restores frequency smoothly. For sustained drift, check the ΔHz diagnostic bar to see which bidding zone (SE1–SE4) is driving it, then adjust that zone’s production/demand slider or dispatch manual mFRR (+1,300/-1,155 MW).'}
+                    </p>
+                  </div>
+
+                  {/* Keyboard Shortcuts Cheat-Sheet */}
+                  <div className="desk-well p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#ededed]">
+                      <Keyboard className="w-4 h-4 stroke-[1.5] text-[#85858b]" />
+                      <span>{lang === 'sv' ? 'Kortkommandon' : 'Desk shortcuts'}</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv' ? 'Pausa / spela' : 'Pause / resume'}
+                        </span>
+                        <kbd className="desk-keycap">Space</kbd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv' ? 'Hastighet 0.5x · 1x · 2x' : 'Speed 0.5x · 1x · 2x'}
+                        </span>
+                        <div className="flex gap-1">
+                          <kbd className="desk-keycap">1</kbd>
+                          <kbd className="desk-keycap">2</kbd>
+                          <kbd className="desk-keycap">3</kbd>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv' ? 'Välj SE1–SE4' : 'Select SE1–SE4'}
+                        </span>
+                        <div className="flex gap-1">
+                          <kbd className="desk-keycap">Q</kbd>
+                          <kbd className="desk-keycap">W</kbd>
+                          <kbd className="desk-keycap">E</kbd>
+                          <kbd className="desk-keycap">R</kbd>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv'
+                            ? 'Zonens produktion (Shift = förbrukning)'
+                            : 'Zone production (Shift = demand cap)'}
+                        </span>
+                        <div className="flex gap-1">
+                          <kbd className="desk-keycap">↑</kbd>
+                          <kbd className="desk-keycap">↓</kbd>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv' ? 'mFRR ±150 MW · Nollställ' : 'mFRR ±150 MW · Reset'}
+                        </span>
+                        <div className="flex gap-1">
+                          <kbd className="desk-keycap">+</kbd>
+                          <kbd className="desk-keycap">-</kbd>
+                          <kbd className="desk-keycap">0</kbd>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">Karlshamnsverket</span>
+                        <kbd className="desk-keycap">K</kbd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv' ? 'PICASSO-pool · Ljud' : 'PICASSO pool · Audio'}
+                        </span>
+                        <div className="flex gap-1">
+                          <kbd className="desk-keycap">P</kbd>
+                          <kbd className="desk-keycap">M</kbd>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#a1a1a6]">
+                          {lang === 'sv' ? 'Språk · Logg · Manual' : 'Language · Log · Guide'}
+                        </span>
+                        <div className="flex gap-1">
+                          <kbd className="desk-keycap">L</kbd>
+                          <kbd className="desk-keycap">N</kbd>
+                          <kbd className="desk-keycap">H</kbd>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="pt-1 flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setGuideOpen(false)}
                 className="h-9 px-4 rounded-[8px] bg-[#ededed] hover:bg-white text-[#0f0f10] font-medium text-xs transition-colors duration-150 ease-desk cursor-pointer"
               >
-                {lang === 'sv' ? 'Stäng manual' : 'Return to desk'}
+                {lang === 'sv' ? 'Stäng handbok' : 'Return to desk'}
               </button>
             </div>
           </div>

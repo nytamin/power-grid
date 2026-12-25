@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertOctagon,
   Award,
+  Check,
   Infinity as InfinityIcon,
   MessageSquareQuote,
   Radio,
   RefreshCw,
   RotateCcw,
+  X,
 } from 'lucide-react';
+import { evaluateCampaignGoals } from '../engine/simulation';
 import { Bilingual, CrisisDilemma, DilemmaChoice, GameOutcome, GameState, Language } from '../types';
 
 interface DilemmaModalProps {
@@ -218,6 +221,49 @@ const POLITICIAN_EXCUSES: Record<Exclude<GameOutcome, 'playing' | 'endless'>, Po
     },
   ],
 
+  lost_bankrupt: [
+    {
+      quote: {
+        en: '“Wait — Svenska kraftnät lost fifteen billion kronor trying to subsidize cheap electricity? According to my pocket calculator that is roughly forty thousand billion euros... or possibly twelve kronor.”',
+        sv: '”Vänta nu — har Svenska kraftnät gjort slut på femton miljarder för att pressa ner elpriset? Enligt min miniräknare motsvarar det ungefär fyrtio tusen miljarder euro... eller eventuellt tolv kronor.”',
+      },
+      speaker: {
+        en: '— Finance Committee Spokesperson, holding the Riksrevisionen audit upside down',
+        sv: '— Finansutskottets talesperson, med Riksrevisionens rapport upp och ner',
+      },
+    },
+    {
+      quote: {
+        en: '“Technically, Sweden did not go bankrupt. We simply transferred our entire national bottleneck treasury to Danish wind brokers and Blekinge bunker-oil suppliers as an act of Nordic generosity.”',
+        sv: '”Tekniskt sett gick inte Svenska kraftnät i konkurs. Vi bara omfördelade hela vår flaskhalskassa till danska elhandlare och tjockoljeleverantörer i Blekinge som en gest av nordisk solidaritet.”',
+      },
+      speaker: {
+        en: '— The Finance Minister at Rosenbad, cancelling the Sundbyberg fika budget',
+        sv: '— Finansministern på Rosenbad, efter att ha dragit in kaffebudgeten i Sundbyberg',
+      },
+    },
+    {
+      quote: {
+        en: '“The citizens got wonderfully cheap pasta water in Malmö all November! True, the Riksgälden credit card melted in January, but you cannot put a price tag on a lukewarm radiator.”',
+        sv: '”Hushållen fick fantastiskt billigt makaronvatten i Malmö hela november. Visst smälte statens kreditkort hos Riksgälden i januari, men man kan faktiskt inte sätta ett pris på ljumma element.”',
+      },
+      speaker: {
+        en: '— Outgoing Energy Minister, handing the keys to the National Debt Office',
+        sv: '— Avgående energiminister, vid nyckelöverlämningen till Riksgälden',
+      },
+    },
+    {
+      quote: {
+        en: '“Paying wind farms not to spin while burning 70,000 liters of oil per tick in Karlshamn sounded bold in our PowerPoint slide. In retrospect, a spreadsheet might have helped.”',
+        sv: '”Att betala vindkraftverk för att stå stilla samtidigt som vi eldade 70 000 liter olja per tick i Karlshamn lät djärvt i vår PowerPoint. I efterhand hade kanske ett Excel-ark varit bra.”',
+      },
+      speaker: {
+        en: '— State Secretary of Enterprise, departing for a consulting role',
+        sv: '— Statssekreterare på näringsdepartementet, på väg till konsultbranschen',
+      },
+    },
+  ],
+
   won_campaign: [
     {
       quote: {
@@ -319,6 +365,7 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
     const isWin = outcome === 'won_campaign';
     const quotePool = POLITICIAN_EXCUSES[outcome];
     const activeQuote = quotePool[quoteIdx % quotePool.length];
+    const evaluation = evaluateCampaignGoals(state);
 
     const titleMap: Record<
       Exclude<GameOutcome, 'playing' | 'endless'>,
@@ -344,6 +391,10 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
         en: 'Placed under EU ACER market administration',
         sv: 'Tvångsförvaltad av EU:s tillsynsmyndighet ACER',
       },
+      lost_bankrupt: {
+        en: 'Treasury insolvent — Riksrevisionen receivership',
+        sv: 'Kassan tömd (-15 Mdr) — Riksrevisionen tar över driften',
+      },
     };
 
     const descMap: Record<
@@ -351,8 +402,8 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
       { en: string; sv: string }
     > = {
       won_campaign: {
-        en: 'Snowmelt is refilling northern reservoirs, Skåne can stop burning parquet flooring, and Sundbyberg still holds a healthy reserve of bottleneck billions.',
-        sv: 'Snösmältningen fyller magasinen i norr, skåningarna slipper elda mer parkettgolv och i Sundbyberg vilar fortfarande en stadig kassa flaskhalsmiljarder.',
+        en: 'Snowmelt is refilling northern reservoirs, Skåne can stop burning parquet flooring, and Sundbyberg kept the lights on from Kiruna to Ystad.',
+        sv: 'Snösmältningen fyller magasinen i norr, skåningarna slipper elda mer parkettgolv och Sundbyberg höll Sverige upplyst från Kiruna till Ystad.',
       },
       lost_blackout_low: {
         en: 'Demand overwhelmed generation. Under-frequency relays disconnected Sweden from Kiruna to Ystad while tea candles were lit across Drottningholm.',
@@ -370,35 +421,98 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
         en: 'Brussels saw right through your "technical maintenance" on the export cables and requisitioned the bottleneck account to finance a substation in Bavaria.',
         sv: 'Bryssel genomskådade ditt "tekniska underhåll" på utlandskablarna och tog över flaskhalskontot för att finansiera ett ställverk i Bayern.',
       },
+      lost_bankrupt: {
+        en: 'Overproduction dumping, emergency peakers, and balancing payouts pushed Svenska kraftnät past the -15 Mdr SEK Riksgälden credit ceiling.',
+        sv: 'Överproduktion, nödolja och stödtjänstnotor tryckte Svenska kraftnät under Riksgäldens kreditgräns på -15 Mdr kr.',
+      },
     };
 
     return (
       <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
         <div
-          className={`max-w-xl w-full desk-panel p-6 space-y-4 animate-desk-enter ${
+          className={`max-w-xl w-full max-h-[92vh] overflow-y-auto desk-scroll desk-panel p-6 space-y-4 animate-desk-enter ${
             isWin ? 'border-[#4ade80]/45' : 'border-[#f87171]/45'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-9 h-9 rounded-[8px] border flex items-center justify-center shrink-0 ${
-                isWin
-                  ? 'bg-[#4ade80]/12 border-[#4ade80]/35 text-[#4ade80]'
-                  : 'bg-[#f87171]/12 border-[#f87171]/35 text-[#f87171]'
-              }`}
-            >
-              {isWin ? (
-                <Award className="w-4 h-4 stroke-[1.5]" />
-              ) : (
-                <AlertOctagon className="w-4 h-4 stroke-[1.5]" />
-              )}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-[8px] border flex items-center justify-center shrink-0 ${
+                  isWin
+                    ? 'bg-[#4ade80]/12 border-[#4ade80]/35 text-[#4ade80]'
+                    : 'bg-[#f87171]/12 border-[#f87171]/35 text-[#f87171]'
+                }`}
+              >
+                {isWin ? (
+                  <Award className="w-4 h-4 stroke-[1.5]" />
+                ) : (
+                  <AlertOctagon className="w-4 h-4 stroke-[1.5]" />
+                )}
+              </div>
+              <h2 className="text-lg font-semibold text-[#ededed] leading-snug">
+                {titleMap[outcome][lang]}
+              </h2>
             </div>
-            <h2 className="text-lg font-semibold text-[#ededed] leading-snug">
-              {titleMap[outcome][lang]}
-            </h2>
+
+            {/* Operator Shift Grade */}
+            <div className="shrink-0 px-3 py-1 rounded-[8px] bg-[#19191b] border border-white/[0.14] text-center">
+              <div className="text-[11px] text-[#85858b] leading-none">
+                {lang === 'sv' ? 'Betyg' : 'Grade'}
+              </div>
+              <div
+                className={`font-mono text-lg font-semibold leading-tight ${
+                  evaluation.grade === 'S' || evaluation.grade === 'A'
+                    ? 'text-[#4ade80]'
+                    : evaluation.grade === 'B' || evaluation.grade === 'C'
+                      ? 'text-[#eab308]'
+                      : 'text-[#f87171]'
+                }`}
+              >
+                {evaluation.grade}
+              </div>
+            </div>
           </div>
 
           <p className="text-sm text-[#a1a1a6] leading-relaxed">{descMap[outcome][lang]}</p>
+
+          {/* 4 Winter Mandate Goals Checklist */}
+          <div className="desk-card p-3 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-[#ededed]">
+                {lang === 'sv' ? 'Vintermandatets mål' : 'Winter shift mandate'}
+              </span>
+              <span className="font-mono text-[11px] text-[#a1a1a6]">
+                {evaluation.metCount}/4 {lang === 'sv' ? 'uppfyllda' : 'achieved'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {evaluation.goals.map((g) => (
+                <div
+                  key={g.id}
+                  className="bg-[#141415] border border-white/[0.06] rounded-[8px] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {g.met ? (
+                      <Check className="w-4 h-4 stroke-[1.5] text-[#4ade80] shrink-0" />
+                    ) : (
+                      <X className="w-4 h-4 stroke-[1.5] text-[#85858b] shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[#ededed] font-medium truncate">{g.label[lang]}</div>
+                      <div className="text-[11px] text-[#85858b] truncate">{g.target[lang]}</div>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono text-[11px] font-medium shrink-0 ${
+                      g.met ? 'text-[#4ade80]' : 'text-[#a1a1a6]'
+                    }`}
+                  >
+                    {g.currentText}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
 
           {/* Official Rosenbad / Political Press Briefing */}
           <div className="desk-card p-4 space-y-3">
@@ -443,10 +557,30 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
           <div className="desk-well px-2 py-3 grid grid-cols-4 divide-x divide-white/[0.08]">
             <div className="px-3">
               <div className="text-[11px] text-[#85858b]">
-                {lang === 'sv' ? 'Flaskhalskassa' : 'Vault'}
+                {lang === 'sv' ? 'Slutkassa' : 'Vault'}
               </div>
-              <div className="font-mono text-sm font-medium text-[#eab308] mt-0.5">
+              <div
+                className={`font-mono text-sm font-medium mt-0.5 ${
+                  state.bottleneckMdr < 0 ? 'text-[#f87171]' : 'text-[#eab308]'
+                }`}
+              >
                 {state.bottleneckMdr.toFixed(1)} Mdr
+              </div>
+            </div>
+            <div className="px-3">
+              <div className="text-[11px] text-[#85858b]">
+                {lang === 'sv' ? 'Överprod-nota' : 'Overprod cost'}
+              </div>
+              <div className="font-mono text-sm font-medium text-[#ededed] mt-0.5">
+                {state.metrics.totalOverprodCostMdr.toFixed(1)} Mdr
+              </div>
+            </div>
+            <div className="px-3">
+              <div className="text-[11px] text-[#85858b]">
+                {lang === 'sv' ? 'Snitt SE4' : 'Avg SE4'}
+              </div>
+              <div className="font-mono text-sm font-medium text-[#ededed] mt-0.5">
+                {evaluation.avgSe4PriceOre} öre
               </div>
             </div>
             <div className="px-3">
@@ -455,22 +589,6 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
               </div>
               <div className="font-mono text-sm font-medium text-[#ededed] mt-0.5">
                 {state.publicApproval.toFixed(0)}%
-              </div>
-            </div>
-            <div className="px-3">
-              <div className="text-[11px] text-[#85858b]">
-                {lang === 'sv' ? 'Karlshamn-olja' : 'Heavy oil'}
-              </div>
-              <div className="font-mono text-sm font-medium text-[#ededed] mt-0.5">
-                {(state.oilBurnedLiters / 1000).toFixed(0)}k L
-              </div>
-            </div>
-            <div className="px-3">
-              <div className="text-[11px] text-[#85858b]">
-                {lang === 'sv' ? 'Magasin' : 'Hydro'}
-              </div>
-              <div className="font-mono text-sm font-medium text-[#ededed] mt-0.5">
-                {state.hydroReservoirPct.toFixed(0)}%
               </div>
             </div>
           </div>

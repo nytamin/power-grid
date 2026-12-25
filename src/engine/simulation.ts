@@ -20,6 +20,8 @@ import {
 } from './projectResolver';
 import {
   Bilingual,
+  CampaignEvaluation,
+  CashflowBreakdown,
   FrequencyCulprit,
   GameState,
   GridProject,
@@ -31,6 +33,94 @@ import {
   WeatherId,
   ZoneId,
 } from '../types';
+
+export const BANKRUPTCY_LIMIT_MDR = -15.0;
+
+/**
+ * Evaluates the 4 Winter Shift Mandate Goals & computes the operator's S/A/B/C/D/F grade.
+ */
+export function evaluateCampaignGoals(state: GameState): CampaignEvaluation {
+  const ticksElapsed = Math.max(1, state.tick);
+  const uptimePct =
+    state.tick === 0
+      ? 100
+      : Math.round((state.metrics.stableFreqTicks / ticksElapsed) * 100);
+  const avgSe4PriceOre =
+    state.tick === 0
+      ? state.zones.SE4.spotPriceOre
+      : Math.round(state.metrics.se4PriceSumOre / ticksElapsed);
+  const completedUpgrades = state.projects.filter(
+    (p) => p.status === 'completed' || p.status === 'twisted'
+  ).length;
+
+  const stabilityMet = uptimePct >= 75;
+  const affordabilityMet = avgSe4PriceOre <= 380;
+  const upgradesMet = completedUpgrades >= 4;
+  const solvencyMet = state.bottleneckMdr >= 12.0;
+
+  const goals: CampaignEvaluation['goals'] = [
+    {
+      id: 'stability',
+      label: { en: '50.00 Hz uptime', sv: 'Frekvensstabilitet' },
+      target: { en: '>= 75% within ±0.20 Hz', sv: '>= 75% inom ±0,20 Hz' },
+      currentText: `${uptimePct}%`,
+      met: stabilityMet,
+    },
+    {
+      id: 'affordability',
+      label: { en: 'Affordable SE4', sv: 'Rimligt SE4-pris' },
+      target: { en: 'Avg <= 380 öre/kWh', sv: 'Snitt <= 380 öre/kWh' },
+      currentText: `${avgSe4PriceOre} öre`,
+      met: affordabilityMet,
+    },
+    {
+      id: 'upgrades',
+      label: { en: 'Modernize 1952 grid', sv: 'Modernisera stamnätet' },
+      target: { en: '>= 4 upgrades built', sv: '>= 4 projekt klara' },
+      currentText: `${completedUpgrades}/4`,
+      met: upgradesMet,
+    },
+    {
+      id: 'solvency',
+      label: { en: 'Fiscal solvency', sv: 'Statsfinansiell balans' },
+      target: { en: 'Vault >= 12 Mdr SEK', sv: 'Kassa >= 12 Mdr kr' },
+      currentText: `${state.bottleneckMdr.toFixed(1)} Mdr`,
+      met: solvencyMet,
+    },
+  ];
+
+  const metCount = goals.filter((g) => g.met).length;
+  const isLost =
+    state.outcome === 'lost_blackout_low' ||
+    state.outcome === 'lost_blackout_high' ||
+    state.outcome === 'lost_fired_public' ||
+    state.outcome === 'lost_fired_eu' ||
+    state.outcome === 'lost_bankrupt';
+
+  let grade: CampaignEvaluation['grade'];
+  if (isLost) {
+    grade = 'F';
+  } else if (metCount === 4 && state.publicApproval >= 55) {
+    grade = 'S';
+  } else if (metCount === 4 || (metCount === 3 && state.publicApproval >= 55)) {
+    grade = 'A';
+  } else if (metCount === 3 || (metCount === 2 && state.publicApproval >= 50)) {
+    grade = 'B';
+  } else if (metCount === 2) {
+    grade = 'C';
+  } else {
+    grade = 'D';
+  }
+
+  return {
+    goals,
+    metCount,
+    uptimePct,
+    avgSe4PriceOre,
+    completedUpgrades,
+    grade,
+  };
+}
 
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
@@ -355,8 +445,26 @@ export function createInitialGameState(): GameState {
     substationRodentTicks: 0,
 
     hydroReservoirPct: 80,
-    bottleneckMdr: 64.0,
-    bottleneckRatePerTick: 0.25,
+    bottleneckMdr: 46.0,
+    bottleneckRatePerTick: 0.16,
+    cashflow: {
+      tariffRevenueMdr: 0.18,
+      bottleneckRevenueMdr: 0.16,
+      overprodCostMdr: 0,
+      dispatchCostMdr: 0,
+      ancillaryCostMdr: 0,
+      curtailmentCostMdr: 0,
+      totalRevenueMdr: 0.34,
+      totalCostMdr: 0,
+      netPerTickMdr: 0.34,
+    },
+    metrics: {
+      stableFreqTicks: 0,
+      se4PriceSumOre: 0,
+      totalOverprodCostMdr: 0,
+      minVaultMdr: 46.0,
+    },
+    bankruptcyWarned: false,
     publicApproval: 78,
     euFury: 16,
     oilBurnedLiters: 0,
@@ -751,7 +859,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   zones.SE4.netTransferMW = Math.round(flow4);
 
   // 6. Zonal Spot Prices (öre/kWh) — Coupled Nord Pool Merit-Order Supply & Demand Model
-  // Reflects water value (reservoir scarcity), marginal dispatch cost, wind share, demand curtailment & Snitt congestion.
+  // Higher production lowers clearing prices for the public (while raising SVK's dispatch/overproduction costs!).
   const waterValueOre = Math.round(20 + Math.max(0, 80 - state.hydroReservoirPct) * 0.72);
   const prod1 = state.productionThrottleByZone.SE1;
   const prod2 = state.productionThrottleByZone.SE2;
@@ -762,81 +870,84 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   const windShare1 = zones.SE1.genWindMW / Math.max(400, zones.SE1.demandMW);
   let p1Raw =
     waterValueOre +
-    Math.round((prod1 - 46) * 0.26 - windShare1 * 8 - se1Surplus * 0.003) -
+    Math.round(-(prod1 - 46) * 0.25 - windShare1 * 8 - se1Surplus * 0.004) -
     (weather.id === 'atlantic_storm' ? 18 : 0);
   if (se1TrappedSurplus > 0) {
-    p1Raw -= Math.round(se1TrappedSurplus / 82);
+    p1Raw -= Math.round(se1TrappedSurplus / 75);
   } else if (se1Surplus < 0) {
     p1Raw += Math.round(-se1Surplus * 0.07 + Math.max(0, -se1TrappedSurplus) * 0.16);
   }
-  let p1 = clamp(p1Raw, -24, 340);
+  let p1 = clamp(p1Raw, -28, 340);
 
   const se2TrappedSurplus = se2Available - flow2;
   const windShare2 = zones.SE2.genWindMW / Math.max(500, zones.SE2.demandMW);
   let p2Local =
     waterValueOre +
     3 +
-    Math.round((prod2 - 46) * 0.28 - windShare2 * 7 - se2Available * 0.0025) -
+    Math.round(-(prod2 - 46) * 0.25 - windShare2 * 7 - se2Available * 0.0035) -
     (weather.id === 'atlantic_storm' ? 16 : 0);
   if (se2TrappedSurplus > 0) {
-    p2Local -= Math.round(se2TrappedSurplus / 125);
+    p2Local -= Math.round(se2TrappedSurplus / 115);
   } else if (se2Available < 0) {
     p2Local += Math.round(-se2Available * 0.06 + Math.max(0, -se2TrappedSurplus) * 0.15);
   }
 
   let p2: number;
   if (!corridors.SNITT1.congested) {
-    // Uncongested Snitt 1 -> Nord Pool market coupling converges SE1 & SE2 prices
     const coupled12 = Math.round(p1 * 0.45 + p2Local * 0.55);
-    p1 = clamp(coupled12 - 1, -24, 340);
-    p2 = clamp(coupled12 + 1, -20, 360);
+    p1 = clamp(coupled12 - 1, -28, 340);
+    p2 = clamp(coupled12 + 1, -24, 360);
   } else {
     p2 = clamp(
       flow1 >= 0 ? Math.max(p1 + 10, p2Local) : Math.min(p1 - 10, p2Local),
-      -20,
+      -24,
       360
     );
   }
 
   const se3Balance = se3LocalGen + zones.SE3.externalNetMW + flow2 - flow4 - zones.SE3.demandMW;
-  const se3ChpCostAdd = Math.round(Math.max(0, prod3 - 55) * 0.55);
-  const se3CurtailRelief = Math.round(zones.SE3.curtailedDemandMW * 0.032);
+  const se3ExtraGenRelief = Math.round(Math.max(0, prod3 - 55) * 0.85);
+  const se3CurtailRelief = Math.round(zones.SE3.curtailedDemandMW * 0.035);
   let p3: number;
   if (!corridors.SNITT2.congested && se3Balance >= -150) {
-    p3 = p2 + 8 + Math.round(se3ChpCostAdd * 0.55) - Math.round(Math.max(0, se3Balance) * 0.005);
+    p3 = p2 + 8 - Math.round(se3ExtraGenRelief * 0.3) - Math.round(Math.max(0, se3Balance) * 0.008);
   } else {
     const deficitFactor = Math.max(0, -se3Balance) * 0.14;
     const netTightness =
       Math.max(0, zones.SE3.demandMW - se3LocalGen - Math.max(0, zones.SE3.externalNetMW)) * 0.006;
     p3 = Math.round(
-      50 +
+      52 +
         waterValueOre * 0.65 +
         netTightness +
-        deficitFactor +
-        se3ChpCostAdd -
+        deficitFactor -
+        se3ExtraGenRelief -
         se3CurtailRelief +
         weather.euPriceOre * 0.25
     );
   }
-  p3 = clamp(p3, -12, 1150);
+  p3 = clamp(p3, -15, 1150);
 
   const se4Balance = se4LocalGen + zones.SE4.externalNetMW + flow4 - zones.SE4.demandMW;
-  const se4ChpCostAdd = Math.round(Math.max(0, prod4 - 55) * 0.65);
-  const se4CurtailRelief = Math.round(zones.SE4.curtailedDemandMW * 0.06);
+  const se4ExtraGenRelief = Math.round(Math.max(0, prod4 - 55) * 1.15);
+  const se4CurtailRelief = Math.round(zones.SE4.curtailedDemandMW * 0.065);
   let p4: number;
   if (
     !corridors.SNITT4.congested &&
     se4Balance >= -80 &&
     (state.germanCableThrottle || state.hvdcEpcActive)
   ) {
-    p4 = p3 + 10 + Math.round(se4ChpCostAdd * 0.4) - Math.round(Math.max(0, se4Balance) * 0.01);
+    p4 = p3 + 10 - Math.round(se4ExtraGenRelief * 0.35) - Math.round(Math.max(0, se4Balance) * 0.012);
   } else if (!corridors.SNITT4.congested && mods.snitt4BonusMW >= 2500 && se4Balance >= -150) {
     p4 = p3 + 4;
   } else if (!corridors.SNITT4.congested && se4Balance >= 0) {
     const mildEu =
       (state.germanCableThrottle || state.hvdcEpcActive ? 0.12 : 0.32) * mods.euContagionMult;
     p4 = Math.round(
-      p3 * 0.76 + weather.euPriceOre * mildEu + 8 - Math.min(28, se4Balance * 0.015)
+      p3 * 0.76 +
+        weather.euPriceOre * mildEu +
+        8 -
+        Math.round(se4ExtraGenRelief * 0.4) -
+        Math.min(35, se4Balance * 0.018)
     );
   } else {
     const se4Deficit = Math.max(0, -se4Balance);
@@ -844,11 +955,11 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
       (state.germanCableThrottle || state.hvdcEpcActive ? 0.24 : 0.68) * mods.euContagionMult;
     p4 = Math.round(
       Math.max(
-        p3 + 12,
+        p3 + 10,
         p3 * 0.54 +
           weather.euPriceOre * euCoupling +
-          se4Deficit * 0.2 +
-          se4ChpCostAdd -
+          se4Deficit * 0.2 -
+          se4ExtraGenRelief -
           se4CurtailRelief
       )
     );
@@ -856,7 +967,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
       p4 += 180;
     }
   }
-  p4 = clamp(p4, -15, 1490);
+  p4 = clamp(p4, -18, 1490);
 
   zones.SE1.spotPriceOre = p1;
   zones.SE2.spotPriceOre = p2;
@@ -929,7 +1040,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     ),
   };
 
-  // 9. Bottleneck revenue per tick
+  // 9. Live Monetary P&L (Transmission Tariff + Bottleneck Revenue vs Overproduction, Dispatch, Reserves & Curtailment)
   const spread12 = Math.abs(corridors.SNITT1.flowMW) * Math.max(0, p2 - p1);
   const spread23 = Math.abs(corridors.SNITT2.flowMW) * Math.max(0, p3 - p2);
   const spread34 = Math.abs(corridors.SNITT4.flowMW) * Math.max(0, p4 - p3);
@@ -938,8 +1049,75 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     -(neighbors.DE_50HERTZ.netFlowMW + neighbors.PL_PSE.netFlowMW + neighbors.LT_LITGRID.netFlowMW)
   );
   const spreadEU = southernExportsMW * Math.max(0, weather.euPriceOre - p4);
-  const rawCongestionRevenue = (spread12 + spread23 + spread34 + spreadEU) / 1_750_000;
-  const bottleneckRatePerTick = Number(clamp(rawCongestionRevenue, 0.03, 1.5).toFixed(2));
+
+  const tariffRevenueMdr = Number(((totalDemandMW / 21000) * 0.18).toFixed(3));
+  const bottleneckRevenueMdr = Number(
+    clamp((spread12 + spread23 + spread34 + spreadEU) / 1_900_000, 0.0, 1.35).toFixed(3)
+  );
+  const bottleneckRatePerTick = Number(bottleneckRevenueMdr.toFixed(2));
+
+  // Overproduction & Dumping Costs:
+  // 1) Active uncompensated surplus (>240 MW) requiring expensive downward balancing / dumping
+  // 2) Negative spot-price dumping across SE1..SE4
+  // 3) Operator pushing SE1/SE2 hydro >62% into already-congested Snitt 1 / Snitt 2 (forced spill & redispatch)
+  const surplusDumpCost = (Math.max(0, uncompensatedImbalanceMW - 240) / 1000) * 0.28;
+  const negPriceSum =
+    Math.max(0, -p1) + Math.max(0, -p2) + Math.max(0, -p3) + Math.max(0, -p4);
+  const negPriceDumpCost = (negPriceSum / 20) * 0.1;
+  const activeNorthPush1 = Math.max(0, prod1 - 62) / 38;
+  const activeNorthPush2 = Math.max(0, prod2 - 62) / 38;
+  const trappedNorthCost =
+    ((Math.max(0, se1TrappedSurplus) * activeNorthPush1 +
+      Math.max(0, se2TrappedSurplus) * activeNorthPush2) /
+      1000) *
+    0.26;
+  const overprodCostMdr = Number(
+    (surplusDumpCost + negPriceDumpCost + trappedNorthCost).toFixed(3)
+  );
+
+  // Marginal Dispatch & Peaking Costs (SE3/SE4 peak CHP/turbines, Karlshamn oil, EU Art.13 wind curtailment comp)
+  const peakThermalCost =
+    (Math.max(0, prod3 - 58) / 42) * 0.24 + (Math.max(0, prod4 - 58) / 42) * 0.2;
+  const karlshamnCost = state.karlshamnActive ? 0.24 : 0;
+  const windCompCost = (state.windCurtailmentPct / 100) * 0.18;
+  const dispatchCostMdr = Number((peakThermalCost + karlshamnCost + windCompCost).toFixed(3));
+
+  // Ancillary Reserves & Cross-Border Balancing Costs (mFRR, FCR-D wear, Mothandel, HVDC EPC)
+  const absMfrr = Math.abs(reserves.mfrrTotalActiveMW);
+  const totalCountertradeAbs = Object.values(neighbors).reduce(
+    (acc, n) => acc + Math.abs(n.countertradeMW),
+    0
+  );
+  const ancillaryCostMdr = Number(
+    (
+      (absMfrr / 1000) * 0.14 +
+      (reserves.fcrDUpActiveMW > 100 || Math.abs(reserves.fcrDDownActiveMW) > 100 ? 0.1 : 0) +
+      (totalCountertradeAbs / 600) * 0.11 +
+      (state.hvdcEpcActive ? 0.26 : 0)
+    ).toFixed(3)
+  );
+
+  // Forced Large-Consumer Interruption Compensation (>250 MW voluntary flex deadband)
+  const excessIndustrialCutMW = Math.max(0, totalCurtailedMW - 250);
+  const curtailmentCostMdr = Number(((excessIndustrialCutMW / 1000) * 0.15).toFixed(3));
+
+  const totalRevenueMdr = Number((tariffRevenueMdr + bottleneckRevenueMdr).toFixed(3));
+  const totalCostMdr = Number(
+    (overprodCostMdr + dispatchCostMdr + ancillaryCostMdr + curtailmentCostMdr).toFixed(3)
+  );
+  const netPerTickMdr = Number((totalRevenueMdr - totalCostMdr).toFixed(2));
+
+  const cashflow: CashflowBreakdown = {
+    tariffRevenueMdr,
+    bottleneckRevenueMdr,
+    overprodCostMdr,
+    dispatchCostMdr,
+    ancillaryCostMdr,
+    curtailmentCostMdr,
+    totalRevenueMdr,
+    totalCostMdr,
+    netPerTickMdr,
+  };
 
   const updated: GameState = {
     ...state,
@@ -955,6 +1133,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     netSystemImbalanceMW,
     inertiaScore,
     bottleneckRatePerTick,
+    cashflow,
   };
 
   updated.culprit = buildCulpritDiagnosis(updated, zoneDeltasMW, uncompensatedImbalanceMW);
@@ -1257,45 +1436,42 @@ export function stepSimulation(prev: GameState): GameState {
   );
   s.hydroReservoirPct = Number(clamp(s.hydroReservoirPct - hydroDrain, 0, 100).toFixed(1));
 
-  let cashDelta = s.bottleneckRatePerTick;
   if (s.karlshamnActive) {
-    cashDelta -= 0.18;
     s.oilBurnedLiters += 70_000;
   }
 
-  // Southern peak CHP/gas-turbine fuel cost when pushing SE3/SE4 production >65%
-  const extraSouthernChpCost =
-    (Math.max(0, s.productionThrottleByZone.SE3 - 65) / 35) * 0.08 +
-    (Math.max(0, s.productionThrottleByZone.SE4 - 65) / 35) * 0.06;
-  cashDelta -= extraSouthernChpCost;
-
-  // Forced large-consumer demand curtailment compensation (>250 MW voluntary flex deadband)
+  // Apply unified P&L cashflow (can dip into Riksgälden emergency debt down to BANKRUPTCY_LIMIT_MDR!)
   const excessIndustrialCutMW = Math.max(0, s.totalCurtailedMW - 250);
-  if (excessIndustrialCutMW > 0) {
-    cashDelta -= (excessIndustrialCutMW / 1000) * 0.11;
-  }
-
-  // Ancillary activation costs: mFRR EAM energy payments + FCR-D disturbance wear + Mothandel settlements
-  const absMfrr = Math.abs(s.reserves.mfrrTotalActiveMW);
-  if (absMfrr > 0) {
-    cashDelta -= (absMfrr / 1000) * 0.11;
-  }
-  if (s.reserves.fcrDUpActiveMW > 100 || Math.abs(s.reserves.fcrDDownActiveMW) > 100) {
-    cashDelta -= 0.09;
-  }
-
   const totalCountertradeAbs = Object.values(s.neighbors).reduce(
     (acc, n) => acc + Math.abs(n.countertradeMW),
     0
   );
-  if (totalCountertradeAbs > 0) {
-    cashDelta -= (totalCountertradeAbs / 600) * 0.08;
-  }
-  if (s.hvdcEpcActive) {
-    cashDelta -= 0.22; // Emergency HVDC Nödeffekt is pricey!
-  }
+  s.bottleneckMdr = Number((s.bottleneckMdr + s.cashflow.netPerTickMdr).toFixed(2));
 
-  s.bottleneckMdr = Number(Math.max(0, s.bottleneckMdr + cashDelta).toFixed(2));
+  // Track cumulative Winter Mandate KPIs
+  const isStableFreq = s.frequencyHz >= 49.8 && s.frequencyHz <= 50.2;
+  s.metrics = {
+    stableFreqTicks: s.metrics.stableFreqTicks + (isStableFreq ? 1 : 0),
+    se4PriceSumOre: s.metrics.se4PriceSumOre + s.zones.SE4.spotPriceOre,
+    totalOverprodCostMdr: Number(
+      (s.metrics.totalOverprodCostMdr + s.cashflow.overprodCostMdr).toFixed(2)
+    ),
+    minVaultMdr: Math.min(s.metrics.minVaultMdr, s.bottleneckMdr),
+  };
+
+  if (s.bottleneckMdr < 0 && !s.bankruptcyWarned) {
+    s.bankruptcyWarned = true;
+    news = appendNews(
+      news,
+      s.tick,
+      'RIKSREVISIONEN',
+      {
+        en: 'Treasury overdrawn — Riksgälden emergency credit active. Cut overproduction and peak dispatch costs before hitting -15 Mdr insolvency',
+        sv: 'Flaskhalskassan på minus — nödkredit hos Riksgälden aktiverad. Sänk överproduktion och dyra stödkostnader innan -15 Mdr insolvens',
+      },
+      'crisis'
+    );
+  }
 
   // Neighboring TSO Goodwill
   let goodwillDelta = 0.15; // Slowly recovers during normal cooperative operation
@@ -1329,12 +1505,12 @@ export function stepSimulation(prev: GameState): GameState {
   const se4Price = s.zones.SE4.spotPriceOre;
   const se3Price = s.zones.SE3.spotPriceOre;
 
-  if (se4Price > 480 || se3Price > 380) {
-    approvalDelta -= 1.25;
-  } else if (se4Price > 250 || se3Price > 190) {
-    approvalDelta -= 0.58;
-  } else if (se4Price < 130 && se3Price < 95 && s.publicApproval < 82) {
-    approvalDelta += 0.22;
+  if (se4Price > 500 || se3Price > 395) {
+    approvalDelta -= 1.15;
+  } else if (se4Price > 265 || se3Price > 200) {
+    approvalDelta -= 0.52;
+  } else if (se4Price < 140 && se3Price < 105 && s.publicApproval < 84) {
+    approvalDelta += 0.25;
   }
   if (s.bottleneckMdr > 80 && (se4Price > 240 || se3Price > 180)) {
     approvalDelta -= 0.62; // Citizens furious at SVK hoarding 80+ billion SEK during price spikes!
@@ -1390,6 +1566,17 @@ export function stepSimulation(prev: GameState): GameState {
           sv: `KLYFTAN: Malmö betalar ${se4Price} öre/kWh för att koka makaroner medan Luleå värmer garageuppfarten för ${s.zones.SE1.spotPriceOre} öre/kWh!`,
         },
         'crisis'
+      );
+    } else if (s.cashflow.overprodCostMdr >= 0.4 && s.tick % 20 === 10) {
+      news = appendNews(
+        news,
+        s.tick,
+        'RIKSREVISIONEN / EKOT',
+        {
+          en: `Overproduction drain (-${s.cashflow.overprodCostMdr.toFixed(2)} Mdr/t): cheap spot prices please voters while dumping & redispatch burn treasury`,
+          sv: `Dyr överproduktion (-${s.cashflow.overprodCostMdr.toFixed(2)} Mdr/t): låga elpriser gläder hushållen men nedreglering och dumpning tömmer kassan`,
+        },
+        'warn'
       );
     } else if (s.totalCurtailedMW >= 1100 && s.tick % 20 === 10) {
       news = appendNews(
@@ -1517,6 +1704,8 @@ export function stepSimulation(prev: GameState): GameState {
       s.outcome = 'lost_fired_public';
     } else if (s.euFury >= 100) {
       s.outcome = 'lost_fired_eu';
+    } else if (s.bottleneckMdr <= BANKRUPTCY_LIMIT_MDR) {
+      s.outcome = 'lost_bankrupt';
     } else if (!s.endlessMode && s.tick >= 205) {
       s.outcome = 'won_campaign';
     }

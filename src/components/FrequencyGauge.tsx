@@ -1,6 +1,13 @@
 import React from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check } from 'lucide-react';
-import { FrequencyCulprit, Language, ReserveState, ZoneId, ZoneState } from '../types';
+import {
+  CashflowBreakdown,
+  FrequencyCulprit,
+  Language,
+  ReserveState,
+  ZoneId,
+  ZoneState,
+} from '../types';
 
 interface FrequencyGaugeProps {
   frequencyHz: number;
@@ -15,7 +22,7 @@ interface FrequencyGaugeProps {
   culprit: FrequencyCulprit;
   zones: Record<ZoneId, ZoneState>;
   bottleneckMdr: number;
-  bottleneckRatePerTick: number;
+  cashflow: CashflowBreakdown;
   publicApproval: number;
   tsoGoodwill: number;
   euFury: number;
@@ -45,7 +52,7 @@ export const FrequencyGauge: React.FC<FrequencyGaugeProps> = ({
   culprit,
   zones,
   bottleneckMdr,
-  bottleneckRatePerTick,
+  cashflow,
   publicApproval,
   tsoGoodwill,
   euFury,
@@ -267,23 +274,42 @@ export const FrequencyGauge: React.FC<FrequencyGaugeProps> = ({
 
         {/* C. Shift Resource & Political Meters (clean numbers + 2px transform bars, no decorative icons) */}
         <div className="desk-card px-1 py-2 shrink-0 grid grid-cols-5 divide-x divide-white/[0.08] min-w-[360px]">
-          {/* Bottleneck Vault */}
+          {/* Treasury Vault & Live Net Cashflow */}
           <div
             className="px-2 flex flex-col justify-between"
             title={
               lang === 'sv'
-                ? `Flaskhalsintäkter (+${bottleneckRatePerTick} Mdr per tick)`
-                : `Bottleneck vault (+${bottleneckRatePerTick} Mdr per tick)`
+                ? `Intäkter +${cashflow.totalRevenueMdr.toFixed(2)} (Nät +${cashflow.tariffRevenueMdr.toFixed(2)}, Flaskhals +${cashflow.bottleneckRevenueMdr.toFixed(2)}) | Kostnader -${cashflow.totalCostMdr.toFixed(2)} (Överprod -${cashflow.overprodCostMdr.toFixed(2)}, Drift -${cashflow.dispatchCostMdr.toFixed(2)}, Reserv -${cashflow.ancillaryCostMdr.toFixed(2)}, Industri -${cashflow.curtailmentCostMdr.toFixed(2)}) · Konkurs vid -15 Mdr`
+                : `Revenue +${cashflow.totalRevenueMdr.toFixed(2)} (Tariff +${cashflow.tariffRevenueMdr.toFixed(2)}, Bottleneck +${cashflow.bottleneckRevenueMdr.toFixed(2)}) | Costs -${cashflow.totalCostMdr.toFixed(2)} (Overprod -${cashflow.overprodCostMdr.toFixed(2)}, Dispatch -${cashflow.dispatchCostMdr.toFixed(2)}, Reserves -${cashflow.ancillaryCostMdr.toFixed(2)}, Curtail -${cashflow.curtailmentCostMdr.toFixed(2)}) · Insolvency at -15 Mdr`
             }
           >
             <span className="text-[11px] text-[#85858b] truncate">
               {lang === 'sv' ? 'Kassa' : 'Vault'}
             </span>
-            <span className="font-mono text-sm font-medium text-[#eab308] tabular-nums">
+            <span
+              className={`font-mono text-sm font-medium tabular-nums ${
+                bottleneckMdr < 0
+                  ? 'text-[#f87171]'
+                  : bottleneckMdr < 10
+                    ? 'text-[#eab308]'
+                    : 'text-[#ededed]'
+              }`}
+            >
               {bottleneckMdr.toFixed(1)} <span className="text-[11px] text-[#85858b]">Mdr</span>
             </span>
-            <span className="font-mono text-[11px] text-[#85858b]">
-              +{bottleneckRatePerTick}/t
+            <span
+              className={`font-mono text-[11px] ${
+                cashflow.netPerTickMdr < -0.15
+                  ? 'text-[#f87171]'
+                  : cashflow.netPerTickMdr < 0
+                    ? 'text-[#eab308]'
+                    : 'text-[#4ade80]'
+              }`}
+            >
+              {cashflow.netPerTickMdr >= 0
+                ? `+${cashflow.netPerTickMdr.toFixed(2)}`
+                : cashflow.netPerTickMdr.toFixed(2)}
+              /t
             </span>
           </div>
 

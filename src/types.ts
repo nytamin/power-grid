@@ -285,7 +285,44 @@ export type GameOutcome =
   | 'lost_blackout_low'
   | 'lost_blackout_high'
   | 'lost_fired_public'
-  | 'lost_fired_eu';
+  | 'lost_fired_eu'
+  | 'lost_bankrupt';
+
+export interface CashflowBreakdown {
+  tariffRevenueMdr: number;
+  bottleneckRevenueMdr: number;
+  overprodCostMdr: number;
+  dispatchCostMdr: number;
+  ancillaryCostMdr: number;
+  curtailmentCostMdr: number;
+  totalRevenueMdr: number;
+  totalCostMdr: number;
+  netPerTickMdr: number;
+}
+
+export interface CampaignMetrics {
+  stableFreqTicks: number;
+  se4PriceSumOre: number;
+  totalOverprodCostMdr: number;
+  minVaultMdr: number;
+}
+
+export interface MandateGoalStatus {
+  id: 'stability' | 'affordability' | 'upgrades' | 'solvency';
+  label: Bilingual;
+  target: Bilingual;
+  currentText: string;
+  met: boolean;
+}
+
+export interface CampaignEvaluation {
+  goals: MandateGoalStatus[];
+  metCount: number;
+  uptimePct: number;
+  avgSe4PriceOre: number;
+  completedUpgrades: number;
+  grade: 'S' | 'A' | 'B' | 'C' | 'D' | 'F';
+}
 
 export interface GameState {
   tick: number;
@@ -329,10 +366,13 @@ export interface GameState {
   nordBaltSeveredTicks: number; // Shadow-fleet anchor dragged over NordBalt 700 MW cable!
   substationRodentTicks: number;// Vole + Paw Patrol foil balloon derating Snitt 2/4!
 
-  // Macro Resources
+  // Macro Resources & Economy
   hydroReservoirPct: number;
   bottleneckMdr: number;
-  bottleneckRatePerTick: number;
+  bottleneckRatePerTick: number; // Bottleneck spread revenue component (Mdr/t)
+  cashflow: CashflowBreakdown;   // Full live P&L (revenues - operating/overprod/balancing costs)
+  metrics: CampaignMetrics;      // Cumulative Winter Mandate tracking
+  bankruptcyWarned: boolean;
   publicApproval: number;
   euFury: number;
   oilBurnedLiters: number;
