@@ -536,6 +536,37 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleHideProject = (projId: string) => {
+    sound.click(580);
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => (p.id === projId ? { ...p, hidden: true } : p)),
+    }));
+  };
+
+  const handleHideAllFinishedProjects = () => {
+    sound.click(580);
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.status === 'completed' ||
+        p.status === 'twisted' ||
+        p.status === 'failed' ||
+        p.status === 'vetoed'
+          ? { ...p, hidden: true }
+          : p
+      ),
+    }));
+  };
+
+  const handleShowAllHiddenProjects = () => {
+    sound.click(660);
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => (p.hidden ? { ...p, hidden: false } : p)),
+    }));
+  };
+
   const handleAcceptApplicant = (appId: string) => {
     sound.cash();
     applyOperatorChange((prev) => {
@@ -1013,9 +1044,7 @@ export const App: React.FC = () => {
               weatherId={state.weatherId}
               activeEvent={state.activeNationalEvent}
               upcomingEvent={state.upcomingNationalEvent}
-              arneWeiseAiBuilt={
-                state.projects.find((p) => p.id === 'arne-weise-tv-ai')?.status === 'completed'
-              }
+              arneWeiseAiBuilt={state.upgradeMods.arneWeiseAi}
               onTriggerCustomEvent={handleTriggerCustomEvent}
               karlshamnActive={state.karlshamnActive}
               selectedZone={selectedZone}
@@ -1041,6 +1070,9 @@ export const App: React.FC = () => {
               onToggleHvdcEpc={handleToggleHvdcEpc}
               onSetCountertrade={handleSetCountertrade}
               onStartProject={handleStartProject}
+              onHideProject={handleHideProject}
+              onHideAllFinishedProjects={handleHideAllFinishedProjects}
+              onShowAllHiddenProjects={handleShowAllHiddenProjects}
               onAcceptApplicant={handleAcceptApplicant}
               onRejectApplicant={handleRejectApplicant}
               onTriggerMoratorium={handleTriggerMoratorium}

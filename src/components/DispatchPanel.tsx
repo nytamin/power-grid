@@ -339,7 +339,7 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
                     <span className="truncate">KARLSHAMNSVERKET (SE4)</span>
                     <span className="text-[10px] font-mono px-1.5 bg-orange-500/20 text-orange-300 rounded shrink-0">
-                      +660 MW
+                      +{660 + state.upgradeMods.karlshamnBonusMW} MW
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-400 truncate">

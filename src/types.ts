@@ -196,17 +196,50 @@ export interface ConnectionApplicant {
   irony: Bilingual;
 }
 
+export type ProjectStatus =
+  | 'available'
+  | 'building'
+  | 'completed'
+  | 'twisted'
+  | 'failed'
+  | 'vetoed';
+
 export interface GridProject {
   id: string;
   title: Bilingual;
-  category: 'grid' | 'wind' | 'nuclear' | 'flex';
+  category: 'quick' | 'grid' | 'wind' | 'nuclear' | 'flex';
   costMdr: number;
   durationTicks: number;
   progressTicks: number;
-  status: 'available' | 'building' | 'completed' | 'vetoed';
+  riskPct: number; // % chance of failure, veto, or unexpected twist!
+  status: ProjectStatus;
+  hidden?: boolean;
   description: Bilingual;
   irony: Bilingual;
-  vetoReason?: Bilingual;
+  outcomeNote?: Bilingual;
+}
+
+export interface UpgradeModifiers {
+  snitt1BonusMW: number;
+  snitt2BonusMW: number;
+  snitt4BonusMW: number;
+  windBonusByZone: Record<ZoneId, number>;
+  nuclearBonusSE3MW: number;
+  nuclearBonusSE4MW: number;
+  thermalBonusSE3MW: number;
+  karlshamnBonusMW: number;
+  solarConstantSE4MW: number;
+  demandDeltaByZone: Record<ZoneId, number>;
+  residentialMult: number;
+  afrrBonusMW: number;
+  bessBonusMW: number;
+  hydroDrainMult: number;
+  euContagionMult: number;
+  blockNonIntuitive: boolean;
+  valveProtected: boolean;
+  arneWeiseAi: boolean;
+  deIcingProtected: boolean;
+  radarProtected: boolean;
 }
 
 export interface DilemmaChoice {
@@ -311,6 +344,7 @@ export interface GameState {
   baselineZoneNetMW: Record<ZoneId, number>; // Reference balanced zonal net MW at 50.00 Hz
   applicants: ConnectionApplicant[];
   projects: GridProject[];
+  upgradeMods: UpgradeModifiers;
   activeDilemma: CrisisDilemma | null;
   dilemmaDeck: string[];
   nextDilemmaTick: number;

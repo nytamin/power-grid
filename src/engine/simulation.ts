@@ -14,9 +14,14 @@ import {
   WEATHER_PROFILES,
 } from '../data/gameData';
 import {
+  createInitialUpgradeModifiers,
+  resolveProjectOutcome,
+} from './projectResolver';
+import {
   Bilingual,
   FrequencyCulprit,
   GameState,
+  GridProject,
   NationalEventId,
   NeighborTSOId,
   NewsItem,
@@ -366,6 +371,7 @@ export function createInitialGameState(): GameState {
     baselineZoneNetMW: { SE1: 1846, SE2: 4254, SE3: -2405, SE4: -3695 },
     applicants: shuffleArray(INITIAL_APPLICANTS),
     projects: INITIAL_PROJECTS.map((p) => ({ ...p })),
+    upgradeMods: createInitialUpgradeModifiers(),
     activeDilemma: null,
     dilemmaDeck: initialDilemmaDeck,
     nextDilemmaTick: 14 + Math.floor(Math.random() * 6),
@@ -413,24 +419,7 @@ export function createInitialGameState(): GameState {
  */
 export function recomputeInstantGridMetrics(state: GameState): GameState {
   const weather = WEATHER_PROFILES[state.weatherId];
-  const valveUpgraded =
-    state.projects.find((p) => p.id === 'oskarshamn-valve-upgrade')?.status === 'completed';
-  const smrBuilt =
-    state.projects.find((p) => p.id === 'smr-press-conference')?.status === 'completed';
-  const nordSydBuilt =
-    state.projects.find((p) => p.id === 'nordsyd-paketet')?.status === 'completed';
-  const offshoreWindBuilt =
-    state.projects.find((p) => p.id === 'baltic-offshore-wind')?.status === 'completed';
-  const bessBuilt =
-    state.projects.find((p) => p.id === 'bess-svangmassa')?.status === 'completed';
-  const sydvast570Built =
-    state.projects.find((p) => p.id === 'sydvastlanken-570-skarvar')?.status === 'completed';
-  const billQuantumBuilt =
-    state.projects.find((p) => p.id === 'elnat-faktura-kvantdator')?.status === 'completed';
-  const arneWeiseAiBuilt =
-    state.projects.find((p) => p.id === 'arne-weise-tv-ai')?.status === 'completed';
-  const deIcingHeliBuilt =
-    state.projects.find((p) => p.id === 'glykol-helikopter-avisning')?.status === 'completed';
+  const mods = state.upgradeMods;
 
   const activeEv = state.activeNationalEvent
     ? NATIONAL_EVENTS[state.activeNationalEvent.id]
@@ -442,7 +431,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   const residentialTariffMult =
     (state.kvartsprisShockActive ? 0.86 : 1.0) *
     (state.woolSavingsTicks > 0 ? 0.93 : 1.0) *
-    (billQuantumBuilt ? 0.96 : 1.0);
+    mods.residentialMult;
 
   // 1. Update Neighboring TSO Cross-Border Flows
   const neighbors = { ...state.neighbors };
@@ -529,18 +518,21 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   (Object.keys(state.reactors) as Array<keyof typeof state.reactors>).forEach((rId) => {
     const r = state.reactors[rId];
     if (r.online && r.faultTicks === 0) {
-      se3Nuclear += r.capacityMW + (valveUpgraded ? 150 : 0);
+      se3Nuclear += r.capacityMW;
       activeReactors++;
     }
   });
+  if (activeReactors > 0) {
+    se3Nuclear += mods.nuclearBonusSE3MW;
+  }
 
-  // 3. Zonal Generation & Consumption (including National Events, Christmas, Sportlov, Mello, Soccer & Icing!)
+  // 3. Zonal Generation & Consumption (including National Events, Upgrades & Twists!)
   const zones = { ...state.zones };
   const zoneOrder: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
 
   const evWindMult =
     activeEv?.windOverrideMult !== undefined
-      ? activeEv.windOverrideMult < 1 && deIcingHeliBuilt
+      ? activeEv.windOverrideMult < 1 && mods.deIcingProtected
         ? 1.0
         : activeEv.windOverrideMult
       : 1.0;
@@ -549,44 +541,55 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     const z = { ...zones[zId] };
     const isNorth = zId === 'SE1' || zId === 'SE2';
     const hydroPct = (isNorth ? state.hydroThrottleNorth : state.hydroThrottleSouth) / 100;
-    const effectiveWindMax = z.windMaxMW + (zId === 'SE4' && offshoreWindBuilt ? 1800 : 0);
+    const effectiveWindMax = Math.max(0, z.windMaxMW + mods.windBonusByZone[zId]);
 
     z.genHydroMW = Math.round(z.hydroMaxMW * hydroPct * reservoirPenalty);
     z.genWindMW = Math.round(
       effectiveWindMax * Math.min(1.0, weather.windFactor[zId] * evWindMult) * curtailMult
     );
-    z.genNuclearMW = zId === 'SE3' ? se3Nuclear : zId === 'SE4' && smrBuilt ? 300 : 0;
-    z.genThermalMW = zId === 'SE4' && state.karlshamnActive ? 660 : 0;
-    z.genSolarMW = activeEv?.solarBonusMW ? activeEv.solarBonusMW[zId] : 0;
+    z.genNuclearMW = zId === 'SE3' ? se3Nuclear : zId === 'SE4' ? mods.nuclearBonusSE4MW : 0;
+    z.genThermalMW =
+      zId === 'SE4'
+        ? state.karlshamnActive
+          ? 660 + mods.karlshamnBonusMW
+          : 0
+        : zId === 'SE3'
+          ? mods.thermalBonusSE3MW
+          : 0;
+    z.genSolarMW =
+      (activeEv?.solarBonusMW ? activeEv.solarBonusMW[zId] : 0) +
+      (zId === 'SE4' ? mods.solarConstantSE4MW : 0);
     z.externalNetMW = zonalExternalMW[zId];
 
     let evDemandDelta = activeEv ? activeEv.zonalDemandAddMW[zId] : 0;
     if (
       evDemandDelta > 0 &&
-      arneWeiseAiBuilt &&
+      mods.arneWeiseAi &&
       activeEv &&
       activeEv.category !== 'extreme_weather'
     ) {
-      // Arne Weise-AI pre-heats district heating & water pumps to shave 40% off cultural/holiday TV pickups!
       evDemandDelta = Math.round(evDemandDelta * 0.6);
     }
 
     const rawBase = z.baseDemandMW * weather.demandMultiplier * residentialTariffMult;
-    const totalBeforeBrownout = Math.max(600, rawBase + z.addedIndustrialMW + evDemandDelta);
+    const totalBeforeBrownout = Math.max(
+      500,
+      rawBase + z.addedIndustrialMW + evDemandDelta + mods.demandDeltaByZone[zId]
+    );
     z.demandMW = Math.round(z.brownout ? totalBeforeBrownout * 0.66 : totalBeforeBrownout);
 
     zones[zId] = z;
   }
 
-  // 4. Reserves configuration (SVK 2026 + Nordic PICASSO pooling option + BESS)
+  // 4. Reserves configuration (SVK 2026 + Nordic PICASSO pooling option + BESS + Upgrade bonuses)
   const mfrrTotal =
     state.reserves.mfrrByZone.SE1 +
     state.reserves.mfrrByZone.SE2 +
     state.reserves.mfrrByZone.SE3 +
     state.reserves.mfrrByZone.SE4;
 
-  const afrrUpMax = state.nordicPicassoPool ? 240 : 97;
-  const afrrDownMax = state.nordicPicassoPool ? 290 : 124;
+  const afrrUpMax = (state.nordicPicassoPool ? 240 : 97) + mods.afrrBonusMW;
+  const afrrDownMax = (state.nordicPicassoPool ? 290 : 124) + mods.afrrBonusMW;
   const clampedAfrr = state.reserves.afrrEnabled
     ? clamp(state.reserves.afrrActiveMW, -afrrDownMax, afrrUpMax)
     : 0;
@@ -597,35 +600,42 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     afrrDownMaxMW: afrrDownMax,
     afrrActiveMW: Math.round(clampedAfrr),
     mfrrTotalActiveMW: Math.round(mfrrTotal),
-    bessMaxMW: bessBuilt ? 600 : 0,
+    bessMaxMW: mods.bessBonusMW,
   };
 
   // 5. Internal Swedish Trunk Corridors (Snitt 1, Snitt 2, Snitt 4)
   const flowBoost = state.flowBasedActive ? 1.15 : 1.0;
   const rodentPenalty = state.substationRodentTicks > 0 ? 0.75 : 1.0;
   const snowSnitt2Mult =
-    activeEv?.snitt2DerateMult && !deIcingHeliBuilt ? activeEv.snitt2DerateMult : 1.0;
+    activeEv?.snitt2DerateMult && !mods.deIcingProtected ? activeEv.snitt2DerateMult : 1.0;
   const corridors = { ...state.corridors };
 
   corridors.SNITT1 = {
     ...corridors.SNITT1,
-    currentLimitMW: Math.round(corridors.SNITT1.baseLimitMW * flowBoost),
+    currentLimitMW: Math.max(
+      900,
+      Math.round((corridors.SNITT1.baseLimitMW + mods.snitt1BonusMW) * flowBoost)
+    ),
   };
   corridors.SNITT2 = {
     ...corridors.SNITT2,
-    currentLimitMW: Math.round(
-      (corridors.SNITT2.baseLimitMW + (nordSydBuilt ? 1600 : 0)) *
-        flowBoost *
-        rodentPenalty *
-        snowSnitt2Mult
+    currentLimitMW: Math.max(
+      1800,
+      Math.round(
+        (corridors.SNITT2.baseLimitMW + mods.snitt2BonusMW) *
+          flowBoost *
+          rodentPenalty *
+          snowSnitt2Mult
+      )
     ),
   };
   corridors.SNITT4 = {
     ...corridors.SNITT4,
-    currentLimitMW: Math.round(
-      (corridors.SNITT4.baseLimitMW + (nordSydBuilt ? 900 : 0) + (sydvast570Built ? 750 : 0)) *
-        flowBoost *
-        rodentPenalty
+    currentLimitMW: Math.max(
+      1100,
+      Math.round(
+        (corridors.SNITT4.baseLimitMW + mods.snitt4BonusMW) * flowBoost * rodentPenalty
+      )
     ),
   };
 
@@ -663,7 +673,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   const se4NeedFromNorth = Math.max(0, zones.SE4.demandMW - zones.SE4.externalNetMW - se4LocalGen);
 
   let flow4: number;
-  if (state.nonIntuitiveTicks > 0 && state.flowBasedActive) {
+  if (state.nonIntuitiveTicks > 0 && state.flowBasedActive && !mods.blockNonIntuitive) {
     flow4 = -460;
     corridors.SNITT4.nonIntuitiveGlitch = true;
     corridors.SNITT4.congested = true;
@@ -706,9 +716,12 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   let p4: number;
   if (!corridors.SNITT4.congested && se4Balance >= -80 && (state.germanCableThrottle || state.hvdcEpcActive)) {
     p4 = p3 + 12;
+  } else if (!corridors.SNITT4.congested && mods.snitt4BonusMW >= 2500 && se4Balance >= -150) {
+    // 800 kV Big Norrland Pipe equalizes SE4 directly with SE3!
+    p4 = p3 + 4;
   } else {
     const se4Deficit = Math.max(0, -se4Balance);
-    const euCoupling = state.germanCableThrottle || state.hvdcEpcActive ? 0.24 : 0.70;
+    const euCoupling = (state.germanCableThrottle || state.hvdcEpcActive ? 0.24 : 0.70) * mods.euContagionMult;
     p4 = Math.round(
       Math.max(p3 + 14, p3 * 0.55 + weather.euPriceOre * euCoupling + se4Deficit * 0.20)
     );
@@ -1026,7 +1039,7 @@ export function stepSimulation(prev: GameState): GameState {
 
   if (s.nonIntuitiveTicks > 0) {
     s.nonIntuitiveTicks -= 1;
-  } else if (s.flowBasedActive && s.tick > 10 && Math.random() < 0.038) {
+  } else if (s.flowBasedActive && !s.upgradeMods.blockNonIntuitive && s.tick > 10 && Math.random() < 0.038) {
     s.nonIntuitiveTicks = 4;
     news = appendNews(
       news,
@@ -1040,78 +1053,34 @@ export function stepSimulation(prev: GameState): GameState {
     );
   }
 
-  // 3. Advance Grid Projects
-  const radarProtected =
-    s.projects.find((p) => p.id === 'radar-bribe-package')?.status === 'completed';
+  // 3. Advance Grid Projects & Roll Creative Multi-Outcome Completion (Success / Twist / Fail / Veto!)
+  s.upgradeMods = {
+    ...s.upgradeMods,
+    windBonusByZone: { ...s.upgradeMods.windBonusByZone },
+    demandDeltaByZone: { ...s.upgradeMods.demandDeltaByZone },
+  };
 
-  s.projects = s.projects.map((proj) => {
+  const newlyFinished: Array<{ idx: number; proj: GridProject }> = [];
+  s.projects = s.projects.map((proj, idx) => {
     if (proj.status !== 'building') return proj;
     const nextProgress = proj.progressTicks + 1;
     if (nextProgress < proj.durationTicks) {
       return { ...proj, progressTicks: nextProgress };
     }
-
-    if (proj.id === 'baltic-offshore-wind' && !radarProtected && Math.random() < 0.55) {
-      news = appendNews(
-        news,
-        s.tick,
-        'FÖRSVARSMAKTEN / REGERINGEN',
-        {
-          en: 'PERMIT REJECTED! Armed Forces vetoed Baltic Offshore Wind on opening day — submarine radar interference! (Build Radar Package to un-veto!)',
-          sv: 'AVSLAG FRÅN REGERINGEN! Försvarsmakten stoppar havsvindparken p.g.a. ubåtsradarn! (Bygg Marinens Radar-kompensation för att häva!)',
-        },
-        'crisis'
-      );
-      return {
-        ...proj,
-        progressTicks: proj.durationTicks,
-        status: 'vetoed',
-        vetoReason: {
-          en: 'Blocked by Navy Radar Veto (Build Radar Package to un-veto!)',
-          sv: 'Stoppad av Försvarsmakten (Bygg Radar-kompensation för att häva!)',
-        },
-      };
-    }
-
-    if (proj.id === 'smr-press-conference') {
-      s.publicApproval = Math.min(100, s.publicApproval + 18);
-    }
-    if (proj.id === 'elnat-faktura-kvantdator') {
-      s.publicApproval = Math.min(100, s.publicApproval + 10);
-    }
-
-    news = appendNews(
-      news,
-      s.tick,
-      'NÄTUTVECKLING',
-      {
-        en: `PROJECT COMMISSIONED: ${proj.title.en}`,
-        sv: `PROJEKT I DRIFT: ${proj.title.sv}`,
-      },
-      'good'
-    );
-    return { ...proj, progressTicks: proj.durationTicks, status: 'completed' };
+    const doneProj = { ...proj, progressTicks: proj.durationTicks };
+    newlyFinished.push({ idx, proj: doneProj });
+    return doneProj;
   });
 
-  const radarNowDone =
-    s.projects.find((p) => p.id === 'radar-bribe-package')?.status === 'completed';
-  if (radarNowDone) {
-    s.projects = s.projects.map((p) => {
-      if (p.id === 'baltic-offshore-wind' && p.status === 'vetoed') {
-        news = appendNews(
-          news,
-          s.tick,
-          'FÖRSVARSMAKTEN',
-          {
-            en: 'RADAR COMPROMISE SIGNED: Navy clears Baltic Offshore Wind (+1,800 MW online in SE4)!',
-            sv: 'RADARKOMPROMISS KLAR: Marinen släpper fram den havsbaserade vindkraften i SE4 (+1 800 MW)!',
-          },
-          'good'
-        );
-        return { ...p, status: 'completed', vetoReason: undefined };
-      }
-      return p;
-    });
+  for (const item of newlyFinished) {
+    const res = resolveProjectOutcome(item.proj, s);
+    s.projects[item.idx] = {
+      ...s.projects[item.idx],
+      status: res.status,
+      outcomeNote: res.outcomeNote,
+    };
+    res.applyState(s);
+    news = appendNews(news, s.tick, res.outlet, res.headline, res.severity);
   }
 
   // 4. First recompute electrical balance
@@ -1151,7 +1120,7 @@ export function stepSimulation(prev: GameState): GameState {
   // 7. Resource, Cost & TSO Goodwill updates (tuned for calmer pacing)
   const hydroGenTotal =
     s.zones.SE1.genHydroMW + s.zones.SE2.genHydroMW + s.zones.SE3.genHydroMW + s.zones.SE4.genHydroMW;
-  const hydroDrain = (hydroGenTotal / 15400) * 0.28 - 0.08;
+  const hydroDrain = Math.max(0, ((hydroGenTotal / 15400) * 0.28 - 0.08) * s.upgradeMods.hydroDrainMult);
   s.hydroReservoirPct = Number(clamp(s.hydroReservoirPct - hydroDrain, 0, 100).toFixed(1));
 
   let cashDelta = s.bottleneckRatePerTick;
@@ -1286,8 +1255,7 @@ export function stepSimulation(prev: GameState): GameState {
   }
 
   // 9. Shuffled Random-Order Crisis Dilemmas (Kommunalt Veto, Vole, Anchor, Jellyfish, EU Raid, etc.)
-  const valveUpgraded =
-    s.projects.find((p) => p.id === 'oskarshamn-valve-upgrade')?.status === 'completed';
+  const valveUpgraded = s.upgradeMods.valveProtected;
 
   if (s.tick >= s.nextDilemmaTick && !s.activeDilemma) {
     let deck = [...s.dilemmaDeck];

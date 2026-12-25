@@ -196,3 +196,18 @@ Browser inspection at `1440×810` and `1280×720` revealed the stacked multi-pan
    - Moved active weather, active/upcoming national events, and a compact `⚡ Drill Event` dropdown directly into the top of the center map card, and scaled the Sweden + 6-TSO SVG map dynamically (`h-full max-h-full w-auto`) to eliminate the vertical void.
 4. **Pinned Bottom Breaking News Bar + Expandable Drawer & Quick-Guide Modal:**
    - Replaced the buried bottom news grid and manual tab with an always-visible `32 px` bottom breaking-news ticker (with an upward `News Log` history drawer) and a header `How to Play / Manual` modal.
+
+
+---
+
+## 8. Iteration 6 — 22+ Creative Upgrades, Multi-Outcome Risk/Twists & Hide Finished Controls
+
+### A. 3-Tier Upgrade Catalog (1.2 Mdr Quick Hacks → 42 Mdr Moonshots)
+Expanded `INITIAL_PROJECTS` across three distinct cost/duration tiers:
+1. **Cheap & Quick Hacks (`1.2–4.5 Mdr`, `2–5 ticks`):** *IKEA Allen-Key Pylon Tightening*, *Warm Cinnamon Buns to ACER*, *Biltema Turbocharger on Karlshamnsverket (+260 MW)*, *Remote Norrland Sauna Thermostats*, *4,000 Beaver Dam Engineers*, *SMHI Cloud-Seeding*, *Vibe-Coded AI mFRR Trading Bot*, *Falu-Red Cottage Pylons*, *96 km Gotland Extension Cord*, and *Skövde Expired-Falukorv Biogas Peaker*.
+2. **Mid-Tier Engineering (`5.5–18.0 Mdr`, `7–16 ticks`):** *Invoice Quantum Computer*, *Systembolaget Cooler Heat Recovery*, *Arne Weise-AI*, *Vasaloppet Piezoelectric Ski Tracks*, *Military Radar Package*, *Helicopter Hot-Glycol De-Icing*, *Line-Cooling Drone Swarm*, *Anti-Belgium Flow-Based Firewall*, *Sydvästlänken 570 Cable Joints*, *1985 Nuclear Valves*, *E4 Median Underground HVDC*, *600 MW BESS*, *Kiruna Iron-Mine Pumped Hydro*, *Coastal SMR Ribbon-Cutting*, *Baltic Offshore Wind*, and *NordSyd-paketet*.
+3. **Megaprojects & Moonshots (`22.0–42.0 Mdr`, `17–26 ticks`):** *Kattegat Artificial Energy Island*, *Baltic Smart Phase-Shifter Ring*, *Rebuild Barsebäck 3 Disguised as a Giant Blue-Yellow IKEA (+2,200 MW in SE4)*, *Ringhals 5 & 6 Twin Reactors (+2,800 MW)*, *800 kV "Big Norrland Pipe" (eliminates all bottlenecks — and kills 85% of SVK's bottleneck revenues!)*, and *Esrange Orbital Space-Mirror (+2,400 MW 24/7 solar to Skåne)*.
+
+### B. Multi-Outcome Resolution (`completed` | `twisted` | `failed` | `vetoed`) & Hide Controls
+- Each upgrade displays its `%` twist/failure risk upfront and resolves through `resolveProjectOutcome` ([projectResolver.ts](file:///d:/git/power-grid/src/engine/projectResolver.ts)): e.g. upside-down BILLY manuals disassembling pylons, shipping fermented *surströmming* to Brussels, hacked `128°C` Kiruna saunas, clouds raining on Finland instead of Luleälven, AI bots buying 40,000 tons of Estonian turnips, cooling drones migrating to Mallorca with Whooper Swans, plywood SMR mockups, shoppers moving into "IKEA Barsebäck" demanding meatballs, or Esrange popping every cornfield in Ystad into popcorn.
+- Finished upgrades display their outcome note on the card with a **`[✕ Hide / Dölj]`** button, plus a top **`Hide finished (N)` / `Show hidden (N)`** toolbar and 5 category filter pills (`All`, `⚡Cheap`, `🔌Grid`, `⚛Power`, `🔋Flex`).
