@@ -7,6 +7,8 @@ export interface Bilingual {
 
 export type ZoneId = 'SE1' | 'SE2' | 'SE3' | 'SE4';
 
+export type SimSpeed = 0 | 0.5 | 1 | 2;
+
 export type ReactorId = 'forsmark' | 'ringhals' | 'oskarshamn3';
 
 export interface ReactorState {
@@ -34,8 +36,13 @@ export interface WeatherProfile {
   tempC: { SE1: number; SE2: number; SE3: number; SE4: number };
   windFactor: { SE1: number; SE2: number; SE3: number; SE4: number };
   demandMultiplier: number;
-  euPriceOre: number; // Continental European price pulling on SE4
-  euPullMW: number;   // How strongly Germany/Continent tries to import from SE4
+  euPriceOre: number;
+  continentalPullFactor: number; // 0..1 pull on DE/PL/LT subsea cables
+  nordicBalanceBiasMW: {
+    NO: number; // + means NO has surplus to export to SE, - means NO imports from SE
+    FI: number; // typically negative (Finland imports from SE1/SE3) unless OL3 + wind boom
+    DK: number; // + during wind storms, - during calm Dunkelflaute
+  };
 }
 
 export interface ZoneState {
@@ -53,18 +60,19 @@ export interface ZoneState {
   genNuclearMW: number;
   genThermalMW: number;
   demandMW: number;
-  netTransferMW: number; // positive = receiving, negative = exporting
+  externalNetMW: number; // + importing from foreign TSO into this zone, - exporting abroad
+  netTransferMW: number; // domestic North-South net transfer
   unmetDemandMW: number;
   spotPriceOre: number;
   brownout: boolean;
 }
 
-export type CorridorId = 'SNITT1' | 'SNITT2' | 'SNITT4' | 'BALTIC';
+export type CorridorId = 'SNITT1' | 'SNITT2' | 'SNITT4';
 
 export interface CorridorState {
   id: CorridorId;
   from: ZoneId;
-  to: ZoneId | 'EU';
+  to: ZoneId;
   name: Bilingual;
   vintageYear: number;
   baseLimitMW: number;
@@ -72,6 +80,73 @@ export interface CorridorState {
   flowMW: number;
   congested: boolean;
   nonIntuitiveGlitch: boolean;
+}
+
+// Official SVK 2026 Reserve Tiers (Sweden = 37.75% Nordic key)
+export interface ReserveState {
+  // FCR-N: Normal operation (49.90 - 50.10 Hz), ±226 MW in 2026
+  fcrNMaxMW: number;
+  fcrNActiveMW: number;
+
+  // FCR-D Up: Disturbance (<49.90 -> 49.50 Hz), +547 MW in 2026
+  fcrDUpMaxMW: number;
+  fcrDUpActiveMW: number;
+
+  // FCR-D Down: Disturbance (>50.10 -> 50.50 Hz), -528 MW in 2026
+  fcrDDownMaxMW: number;
+  fcrDDownActiveMW: number;
+
+  // aFRR: Automatic Frequency Restoration Reserve (PICASSO), +97 / -124 MW base (or +240 / -290 MW pooled)
+  afrrEnabled: boolean;
+  afrrUpMaxMW: number;
+  afrrDownMaxMW: number;
+  afrrActiveMW: number;
+
+  // mFRR: Manual Frequency Restoration Reserve (MARI / EAM), +1,300 / -1,155 MW in 2026
+  mfrrUpMaxMW: number;
+  mfrrDownMaxMW: number;
+  mfrrByZone: Record<ZoneId, number>; // Manual operator activation per elområde!
+  mfrrTotalActiveMW: number;
+
+  // BESS fast battery reserve (if built)
+  bessMaxMW: number;
+  bessActiveMW: number;
+
+  // Sum of all active reserves supporting frequency
+  totalActiveMW: number;
+}
+
+export type NeighborTSOId =
+  | 'NO_STATNETT'
+  | 'FI_FINGRID'
+  | 'DK_ENERGINET'
+  | 'DE_50HERTZ'
+  | 'PL_PSE'
+  | 'LT_LITGRID';
+
+export interface NeighborTSOState {
+  id: NeighborTSOId;
+  countryCode: 'NO' | 'FI' | 'DK' | 'DE' | 'PL' | 'LT';
+  flag: string;
+  tsoName: string;
+  interconnectorName: Bilingual;
+  syncArea: 'nordic' | 'continental_baltic';
+  primaryZone: ZoneId; // Primary Swedish connection zone for display & zonal balance
+  maxCapacityMW: number;
+  marketFlowMW: number;      // + = Sweden importing, - = Sweden exporting
+  countertradeMW: number;    // Operator-ordered Mothandel (+import help / -export dump)
+  emergencyEpcMW: number;    // HVDC Nödeffekt (Emergency Power Control)
+  netFlowMW: number;         // Total clamped cross-border MW (+import to Sweden, -export from Sweden)
+  statusNote: Bilingual;
+}
+
+export interface FrequencyCulprit {
+  active: boolean;
+  direction: 'down' | 'up' | 'stable';
+  culpritZone: ZoneId | null;
+  culpritDeltaMW: number;
+  zoneDeltasMW: Record<ZoneId, number>; // Signed ΔMW vs balanced reference per elområde
+  explanation: Bilingual;
 }
 
 export interface ConnectionApplicant {
@@ -103,7 +178,9 @@ export interface GridProject {
 export interface DilemmaChoice {
   label: Bilingual;
   tooltip: Bilingual;
-  effect: (state: GameState) => Partial<GameState> & { logHeadline?: { outlet: string; text: Bilingual; severity: NewsItem['severity'] } };
+  effect: (state: GameState) => Partial<GameState> & {
+    logHeadline?: { outlet: string; text: Bilingual; severity: NewsItem['severity'] };
+  };
 }
 
 export interface CrisisDilemma {
@@ -143,36 +220,47 @@ export type GameOutcome =
 
 export interface GameState {
   tick: number;
-  speed: 0 | 1 | 2;
+  speed: SimSpeed;
   outcome: GameOutcome;
   endlessMode: boolean;
 
-  // Core Grid Physics
+  // Core Grid Physics & National Sums
   frequencyHz: number;
-  frequencyDangerTicks: number; // ticks spent <49.55 or >50.45 Hz
-  totalGenMW: number;
-  totalDemandMW: number;
-  totalExportMW: number;
-  inertiaScore: number; // Svängmassa from hydro + nuclear
+  frequencyDangerTicks: number;
+  totalGenMW: number;          // Sum of Swedish Production (Hydro + Wind + Nuclear + Thermal)
+  totalDemandMW: number;       // Sum of Swedish Consumption (SE1 + SE2 + SE3 + SE4)
+  netCrossBorderMW: number;    // + Net Import into Sweden, - Net Export out of Sweden
+  uncompensatedImbalanceMW: number; // Prod + NetImport + mFRR - Consumption (before auto FCR/aFRR)
+  netSystemImbalanceMW: number;     // Residual imbalance after all reserves
+  inertiaScore: number;        // Svängmassa
+  culprit: FrequencyCulprit;   // Identifies which elområde is pushing Hz up or down!
+
+  // Ancillary Services & Balancing Markets (SVK 2026)
+  reserves: ReserveState;
+
+  // External Cooperating TSOs
+  neighbors: Record<NeighborTSOId, NeighborTSOState>;
+  nordicPicassoPool: boolean;  // NBM / PICASSO & MARI pooling with Statnett/Fingrid/Energinet
+  hvdcEpcActive: boolean;      // Emergency Power Control (Nödeffekt) across HVDC links
+  tsoGoodwill: number;         // 0..100% Trust/solidarity with neighboring TSOs
 
   // Operator Levers
-  hydroThrottleNorth: number; // 0..100% for SE1+SE2
-  hydroThrottleSouth: number; // 0..100% for SE3+SE4
-  windCurtailmentPct: number; // 0..60% wind curtailment during storms
-  karlshamnActive: boolean;   // 660 MW oil reserve in SE4
-  flowBasedActive: boolean;   // Oct 2024 Flow-Based algorithm
-  germanCableThrottle: boolean; // "Fake technical maintenance" on Baltic Cable
-  kvartsprisShockActive: boolean; // 15-min peak tariff scaring households (-14% residential load)
-  moratoriumTicks: number;    // Dec 2026 7-month Anslutningsstopp active ticks
+  hydroThrottleNorth: number;
+  hydroThrottleSouth: number;
+  windCurtailmentPct: number;
+  karlshamnActive: boolean;
+  flowBasedActive: boolean;
+  germanCableThrottle: boolean; // Unilateral fake maintenance (angers EU!)
+  kvartsprisShockActive: boolean;
+  moratoriumTicks: number;
 
   // Macro Resources
-  hydroReservoirPct: number;  // 0..100% Vattenmagasin
-  bottleneckMdr: number;      // Flaskhalsintäkter in Billion SEK (starts around 62.4 Mdr!)
+  hydroReservoirPct: number;
+  bottleneckMdr: number;
   bottleneckRatePerTick: number;
-  publicApproval: number;     // 0..100% Folkets tålamod
-  euFury: number;             // 0..100% ACER / Brussels anger
-  oilBurnedLiters: number;    // Track liters of oil burned at Karlshamnsverket!
-  bessAutoMW: number;         // Installed battery storage auto-balancing MW
+  publicApproval: number;
+  euFury: number;
+  oilBurnedLiters: number;
 
   // Entities
   weatherId: WeatherId;
@@ -180,6 +268,7 @@ export interface GameState {
   reactors: Record<ReactorId, ReactorState>;
   zones: Record<ZoneId, ZoneState>;
   corridors: Record<CorridorId, CorridorState>;
+  baselineZoneNetMW: Record<ZoneId, number>; // Reference balanced zonal net MW at 50.00 Hz
   applicants: ConnectionApplicant[];
   projects: GridProject[];
   activeDilemma: CrisisDilemma | null;

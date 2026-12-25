@@ -87,3 +87,33 @@ Our web research into the recent Swedish grid debate surfaced rich, real-world t
 - **Framework:** Vite + React 19 + TypeScript + Tailwind CSS v4 (zero external runtime dependencies that require servers; synthesized Web Audio API sound effects for SCADA clicks, alarms, and stamps).
 - **Static Hosting Compatibility:** `base: './'` in `vite.config.ts` so all asset URLs work reliably under GitHub Pages project URLs (`https://nytamin.github.io/power-grid/`) as well as local openings or custom domains.
 - **GitHub Pages CI/CD:** `.github/workflows/deploy.yml` triggered on pushes to `main`, building `./dist` and deploying directly via `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.
+
+
+---
+
+## 4. Iteration 2 — Real SVK Reserve Volumes (2026), Culprit Diagnostics & Neighboring TSO Cooperation
+
+### A. Official Svenska kraftnät 2026 Reserve Volumes (`svk.se`)
+Sweden holds a **37.75%** distribution key (*fördelningsnyckel*) of the Nordic synchronous area in 2026. The game implements all four frequency reserve tiers using SVK's published 2026 base volume requirements:
+
+| Reserve Tier | 2026 SVK Volume (Sweden) | Activation Trigger & Game Role |
+|---|---|---|
+| **FCR-N** (*Normaldrift*) | **±226 MW** | Automatic proportional response within `49.90–50.10 Hz` (100% active at `49.90` or `50.10 Hz`). Contains everyday load/wind noise. |
+| **FCR-D Upp** (*Störning upp*) | **+547 MW** | Automatic linear disturbance response from `49.90 → 49.50 Hz` (dimensioned for reference fault such as Oskarshamn 3). |
+| **FCR-D Ned** (*Störning ned*) | **-528 MW** | Automatic linear disturbance response from `50.10 → 50.50 Hz` (dimensioned for sudden HVDC export trip / storm surge). |
+| **aFRR** (*Automatisk återställning*, PICASSO) | **+97 MW / -124 MW** *(expands to **+240 / -290 MW** with Nordic NBM/PICASSO pooling)* | Automatic integral controller (AGC) that ramps tick-by-tick to drive frequency back toward `50.00 Hz` and relieve FCR-N. |
+| **mFRR** (*Manuell återställning*, MARI / EAM) | **+1,300 MW / -1,155 MW** | **Operator-activated** per bidding zone (`SE1–SE4`)! Player manually calls up/down mFRR bids to relieve saturated FCR/aFRR and fix regional imbalances. |
+
+### B. National Production/Consumption Sum & Zonal Frequency Culprit Indicator
+- **National Power Ledger:** Top-level real-time sum of **Σ Swedish Production (MW)**, **Σ Swedish Consumption (MW)**, **Σ Net Cross-Border TSO Flow (MW)**, **Σ Active Reserves (MW)**, and resulting **System Imbalance (MW)**.
+- **Elområde Frequency Culprit (`SE1–SE4`):** Whenever frequency deviates from `50.00 Hz`, the SCADA telemetry identifies *which bidding zone* is the primary driver (comparing each zone's unexpected generation/load/export delta and deficit/surplus) and highlights both the zone on the Sweden map and the exact cause on the Frequency Gauge.
+
+### C. Simulation Pacing
+- Slowed down simulation clock for deliberate control-room decision-making: **Pause (`0x`)**, **Calm (`0.5x` = 4.2s/tick)**, **Normal (`1x` = 2.5s/tick)**, and **Fast (`2x` = 1.25s/tick)**, with gentler per-tick resource slopes.
+
+### D. Cooperating External TSOs & Cross-Border Tools
+Sweden is interconnected with six countries and cooperates closely across the Nordic Synchronous Area and Baltic/Continental HVDC links:
+1. **🇳🇴 Statnett (Norway — `3,700 MW` AC ties to SE1/SE2/SE3):** Synchronous Nordic partner. Supports **Mothandel (Countertrading)** & hydro balancing swaps (`±600 MW`) to relieve *Snitt 2* and support SE3.
+2. **🇫🇮 Fingrid (Finland — `2,000 MW` North AC incl. *Aurora Line* to SE1 + `1,200 MW` *Fenno-Skan 1 & 2* HVDC to SE3):** Synchronous Nordic partner. Supports **Fenno-Skan Mothandel / Olkiluoto-3 assistance** and mutual emergency sharing.
+3. **🇩🇰 Energinet (Denmark — `1,500 MW` *Öresund* AC to SE4 + `715 MW` *Konti-Skan 1 & 2* HVDC to SE3):** Bridges Nordic and Continental grids; supports wind transit countertrading and **HVDC Nödeffekt (EPC)** into SE3/SE4.
+4. **🇩🇪 50Hertz / TenneT (`600 MW` *Baltic Cable* HVDC to SE4)**, **🇵🇱 PSE (`600 MW` *SwePol Link* HVDC to SE4)**, and **🇱🇹 Litgrid (`700 MW` *NordBalt* HVDC to SE4):** `1,900 MW` combined southern HVDC links. Normally pull power south during continental *Dunkelflaute*, but cooperating via **HVDC Nödeffekt (Emergency Power Control)** or **Countertrading** lets SVK legally curb/reverse flows without provoking unilateral EU ACER fines (at a financial settlement cost + TSO Goodwill).

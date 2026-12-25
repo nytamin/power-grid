@@ -1,10 +1,13 @@
 import React from 'react';
-import { Flame, PowerOff, Thermometer, Wind } from 'lucide-react';
+import { AlertCircle, Flame, PowerOff, Thermometer, Wind } from 'lucide-react';
 import { WEATHER_PROFILES } from '../data/gameData';
 import {
   CorridorId,
   CorridorState,
+  FrequencyCulprit,
   Language,
+  NeighborTSOId,
+  NeighborTSOState,
   ReactorId,
   ReactorState,
   WeatherId,
@@ -15,6 +18,9 @@ import {
 interface SwedenMapProps {
   zones: Record<ZoneId, ZoneState>;
   corridors: Record<CorridorId, CorridorState>;
+  neighbors: Record<NeighborTSOId, NeighborTSOState>;
+  mfrrByZone: Record<ZoneId, number>;
+  culprit: FrequencyCulprit;
   reactors: Record<ReactorId, ReactorState>;
   weatherId: WeatherId;
   karlshamnActive: boolean;
@@ -60,9 +66,16 @@ function getZoneFill(priceOre: number, brownout: boolean): { fill: string; strok
   };
 }
 
+function fmtFlow(mw: number): string {
+  return mw >= 0 ? `+${mw}` : `${mw}`;
+}
+
 export const SwedenMap: React.FC<SwedenMapProps> = ({
   zones,
   corridors,
+  neighbors,
+  mfrrByZone,
+  culprit,
   reactors,
   weatherId,
   karlshamnActive,
@@ -74,6 +87,9 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
   const weather = WEATHER_PROFILES[weatherId];
   const zList: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
 
+  const southernHvdcNet =
+    neighbors.DE_50HERTZ.netFlowMW + neighbors.PL_PSE.netFlowMW + neighbors.LT_LITGRID.netFlowMW;
+
   return (
     <div className="scada-panel rounded-xl p-3.5 flex flex-col h-full">
       {/* Map Header */}
@@ -81,7 +97,9 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
             <span className="inline-block w-2 h-2 rounded-full bg-sky-400 animate-ping" />
-            {lang === 'sv' ? 'STAMNÄTSKARTA · ELOMRÅDEN SE1–SE4' : 'NATIONAL GRID · BIDDING ZONES SE1–SE4'}
+            {lang === 'sv'
+              ? 'STAMNÄTSKARTA · SE1–SE4 & SAMARBETANDE GRANN-TSO:ER'
+              : 'NATIONAL GRID · SE1–SE4 & NEIGHBORING TSO LINKS'}
           </h2>
           <p className="text-[11px] text-slate-400">
             {weather.name[lang]} — <span className="text-slate-300">{weather.description[lang]}</span>
@@ -89,120 +107,184 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
         </div>
 
         <div className="flex items-center gap-2 text-[11px] font-mono bg-slate-900/90 border border-slate-700/80 px-2.5 py-1 rounded-lg">
-          <span className="text-slate-400">{lang === 'sv' ? 'Tysklandspris:' : 'DE/EU Spot:'}</span>
+          <span className="text-slate-400">{lang === 'sv' ? 'Kontinentpris:' : 'DE/EU Spot:'}</span>
           <span className={weather.euPriceOre > 350 ? 'text-rose-400 font-bold' : 'text-amber-300 font-bold'}>
-            {weather.euPriceOre} {lang === 'sv' ? 'öre' : 'öre/kWh'}
+            {weather.euPriceOre} öre
           </span>
         </div>
       </div>
 
       {/* Main Split: Vector Map on Left, Live Zone Cards & Corridor Bars on Right */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center flex-1">
-        {/* Stylized Control-Room SVG Map of Sweden */}
-        <div className="md:col-span-6 relative flex justify-center items-center bg-slate-950/70 rounded-xl border border-slate-800/80 p-2 min-h-[430px]">
+        {/* Stylized Control-Room SVG Map of Sweden + 6 Neighboring TSOs */}
+        <div className="md:col-span-6 relative flex justify-center items-center bg-slate-950/70 rounded-xl border border-slate-800/80 p-2 min-h-[465px]">
           <svg
-            viewBox="0 0 280 540"
-            className="w-full max-w-[265px] h-auto select-none drop-shadow-[0_0_18px_rgba(14,165,233,0.12)]"
+            viewBox="0 0 320 555"
+            className="w-full max-w-[300px] h-auto select-none drop-shadow-[0_0_18px_rgba(14,165,233,0.12)]"
           >
-            {/* Subtle Baltic Sea / Latitude Grid Lines */}
-            <line x1="10" y1="130" x2="270" y2="130" stroke="#1e293b" strokeDasharray="3 3" />
-            <line x1="10" y1="260" x2="270" y2="260" stroke="#1e293b" strokeDasharray="3 3" />
-            <line x1="10" y1="390" x2="270" y2="390" stroke="#1e293b" strokeDasharray="3 3" />
+            {/* Background Latitude Grid */}
+            <line x1="10" y1="130" x2="310" y2="130" stroke="#1e293b" strokeDasharray="3 3" />
+            <line x1="10" y1="260" x2="310" y2="260" stroke="#1e293b" strokeDasharray="3 3" />
+            <line x1="10" y1="390" x2="310" y2="390" stroke="#1e293b" strokeDasharray="3 3" />
+
+            {/* NEIGHBOR TSO NODE: NORWAY (Statnett) West */}
+            <g>
+              <line x1="60" y1="195" x2="104" y2="205" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="4 4" />
+              <rect x="6" y="172" width="66" height="38" rx="5" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.2" />
+              <text x="39" y="187" textAnchor="middle" className="fill-slate-200 font-mono text-[8.5px] font-bold">
+                NO Statnett
+              </text>
+              <text
+                x="39"
+                y="201"
+                textAnchor="middle"
+                className={`font-mono text-[8.5px] font-bold ${
+                  neighbors.NO_STATNETT.netFlowMW >= 0 ? 'fill-emerald-300' : 'fill-amber-300'
+                }`}
+              >
+                {fmtFlow(neighbors.NO_STATNETT.netFlowMW)} MW
+              </text>
+            </g>
+
+            {/* NEIGHBOR TSO NODE: FINLAND (Fingrid) East — Aurora Line + Fenno-Skan */}
+            <g>
+              <line x1="218" y1="105" x2="255" y2="135" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 4" />
+              <line x1="216" y1="305" x2="262" y2="275" stroke="#f59e0b" strokeWidth="2.5" strokeDasharray="4 4" />
+              <rect x="242" y="218" width="72" height="42" rx="5" fill="#0f172a" stroke="#60a5fa" strokeWidth="1.2" />
+              <text x="278" y="233" textAnchor="middle" className="fill-slate-200 font-mono text-[8.5px] font-bold">
+                FI Fingrid
+              </text>
+              <text
+                x="278"
+                y="247"
+                textAnchor="middle"
+                className={`font-mono text-[8.5px] font-bold ${
+                  neighbors.FI_FINGRID.netFlowMW >= 0 ? 'fill-emerald-300' : 'fill-amber-300'
+                }`}
+              >
+                {fmtFlow(neighbors.FI_FINGRID.netFlowMW)} MW
+              </text>
+            </g>
+
+            {/* NEIGHBOR TSO NODE: DENMARK (Energinet) Southwest — Konti-Skan & Öresund */}
+            <g>
+              <line x1="58" y1="422" x2="94" y2="430" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="4 4" />
+              <rect x="6" y="402" width="68" height="38" rx="5" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.2" />
+              <text x="40" y="417" textAnchor="middle" className="fill-slate-200 font-mono text-[8.5px] font-bold">
+                DK Energinet
+              </text>
+              <text
+                x="40"
+                y="431"
+                textAnchor="middle"
+                className={`font-mono text-[8.5px] font-bold ${
+                  neighbors.DK_ENERGINET.netFlowMW >= 0 ? 'fill-emerald-300' : 'fill-amber-300'
+                }`}
+              >
+                {fmtFlow(neighbors.DK_ENERGINET.netFlowMW)} MW
+              </text>
+            </g>
 
             {/* SE1 Polygon (Norrbotten / Lappland) */}
             {(() => {
               const st = getZoneFill(zones.SE1.spotPriceOre, zones.SE1.brownout);
               const isSel = selectedZone === 'SE1';
+              const isCulprit = culprit.active && culprit.culpritZone === 'SE1';
               return (
-                <g onClick={() => onSelectZone('SE1')} className="cursor-pointer group">
+                <g onClick={() => onSelectZone('SE1')} className="cursor-pointer">
                   <path
-                    d="M148,18 L195,28 L224,78 L205,142 L116,154 L98,104 L118,46 Z"
+                    d="M164,18 L211,28 L240,78 L221,142 L132,154 L114,104 L134,46 Z"
                     fill={st.fill}
-                    stroke={isSel ? '#ffffff' : st.stroke}
-                    strokeWidth={isSel ? 3 : 1.8}
+                    stroke={isCulprit ? '#f43f5e' : isSel ? '#ffffff' : st.stroke}
+                    strokeWidth={isCulprit ? 3.5 : isSel ? 3 : 1.8}
                   />
-                  <text x="158" y="84" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
+                  <text x="174" y="82" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
                     SE1
                   </text>
-                  <text x="158" y="101" textAnchor="middle" className="fill-sky-200 font-mono text-[11px] font-bold">
+                  <text x="174" y="99" textAnchor="middle" className="fill-sky-200 font-mono text-[11px] font-bold">
                     {zones.SE1.spotPriceOre} öre
                   </text>
-                  <text x="158" y="116" textAnchor="middle" className="fill-slate-400 font-sans text-[9px]">
-                    Luleå / Boden
-                  </text>
+                  {isCulprit && (
+                    <text x="174" y="116" textAnchor="middle" className="fill-rose-300 font-mono text-[8.5px] font-extrabold">
+                      ⚠ ΔHz ORSAK
+                    </text>
+                  )}
                 </g>
               );
             })()}
 
-            {/* SE2 Polygon (Jämtland / Sundsvall / Västerbotten) */}
+            {/* SE2 Polygon (Jämtland / Sundsvall) */}
             {(() => {
               const st = getZoneFill(zones.SE2.spotPriceOre, zones.SE2.brownout);
               const isSel = selectedZone === 'SE2';
+              const isCulprit = culprit.active && culprit.culpritZone === 'SE2';
               return (
                 <g onClick={() => onSelectZone('SE2')} className="cursor-pointer">
                   <path
-                    d="M116,154 L205,142 L198,256 L92,268 L84,198 Z"
+                    d="M132,154 L221,142 L214,256 L108,268 L100,198 Z"
                     fill={st.fill}
-                    stroke={isSel ? '#ffffff' : st.stroke}
-                    strokeWidth={isSel ? 3 : 1.8}
+                    stroke={isCulprit ? '#f43f5e' : isSel ? '#ffffff' : st.stroke}
+                    strokeWidth={isCulprit ? 3.5 : isSel ? 3 : 1.8}
                   />
-                  <text x="145" y="198" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
+                  <text x="161" y="198" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
                     SE2
                   </text>
-                  <text x="145" y="215" textAnchor="middle" className="fill-sky-200 font-mono text-[11px] font-bold">
+                  <text x="161" y="215" textAnchor="middle" className="fill-sky-200 font-mono text-[11px] font-bold">
                     {zones.SE2.spotPriceOre} öre
                   </text>
-                  <text x="145" y="230" textAnchor="middle" className="fill-slate-400 font-sans text-[9px]">
-                    Sundsvall / Indalsälven
-                  </text>
+                  {isCulprit && (
+                    <text x="161" y="231" textAnchor="middle" className="fill-rose-300 font-mono text-[8.5px] font-extrabold">
+                      ⚠ ΔHz ORSAK
+                    </text>
+                  )}
                 </g>
               );
             })()}
 
-            {/* SE3 Polygon (Stockholm / Göteborg / Mälardalen) */}
+            {/* SE3 Polygon (Stockholm / Göteborg) */}
             {(() => {
               const st = getZoneFill(zones.SE3.spotPriceOre, zones.SE3.brownout);
               const isSel = selectedZone === 'SE3';
+              const isCulprit = culprit.active && culprit.culpritZone === 'SE3';
               return (
                 <g onClick={() => onSelectZone('SE3')} className="cursor-pointer">
                   <path
-                    d="M92,268 L198,256 L208,332 L182,395 L74,388 L64,328 Z"
+                    d="M108,268 L214,256 L224,332 L198,395 L90,388 L80,328 Z"
                     fill={st.fill}
-                    stroke={isSel ? '#ffffff' : st.stroke}
-                    strokeWidth={isSel ? 3 : 1.8}
+                    stroke={isCulprit ? '#f43f5e' : isSel ? '#ffffff' : st.stroke}
+                    strokeWidth={isCulprit ? 3.5 : isSel ? 3 : 1.8}
                   />
-                  <text x="136" y="318" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
+                  <text x="152" y="316" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
                     SE3
                   </text>
-                  <text x="136" y="335" textAnchor="middle" className="fill-amber-200 font-mono text-[11px] font-bold">
+                  <text x="152" y="333" textAnchor="middle" className="fill-amber-200 font-mono text-[11px] font-bold">
                     {zones.SE3.spotPriceOre} öre
                   </text>
-                  <text x="136" y="350" textAnchor="middle" className="fill-slate-300 font-sans text-[8.5px]">
-                    Stockholm · Gbg
-                  </text>
+                  {isCulprit && (
+                    <text x="152" y="349" textAnchor="middle" className="fill-rose-300 font-mono text-[8.5px] font-extrabold">
+                      ⚠ ΔHz ORSAK
+                    </text>
+                  )}
 
-                  {/* 3 Nuclear Reactor Status Dots on Coasts! */}
-                  {/* Forsmark (East coast up) */}
+                  {/* 3 Nuclear Reactor Status Dots */}
                   <circle
-                    cx="192"
+                    cx="208"
                     cy="292"
                     r="5"
                     fill={reactors.forsmark.online ? '#38bdf8' : '#f43f5e'}
                     stroke="#0f172a"
                     strokeWidth="1.5"
                   />
-                  {/* Ringhals (West coast) */}
                   <circle
-                    cx="78"
+                    cx="94"
                     cy="374"
                     r="5"
                     fill={reactors.ringhals.online ? '#38bdf8' : '#f43f5e'}
                     stroke="#0f172a"
                     strokeWidth="1.5"
                   />
-                  {/* Oskarshamn 3 (Southeast SE3 coast) */}
                   <circle
-                    cx="176"
+                    cx="192"
                     cy="380"
                     r="5"
                     fill={reactors.oskarshamn3.online ? '#38bdf8' : '#f43f5e'}
@@ -217,85 +299,80 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
             {(() => {
               const st = getZoneFill(zones.SE4.spotPriceOre, zones.SE4.brownout);
               const isSel = selectedZone === 'SE4';
+              const isCulprit = culprit.active && culprit.culpritZone === 'SE4';
               return (
                 <g onClick={() => onSelectZone('SE4')} className="cursor-pointer">
                   <path
-                    d="M74,388 L182,395 L168,452 L112,472 L84,456 Z"
+                    d="M90,388 L198,395 L184,452 L128,472 L100,456 Z"
                     fill={st.fill}
-                    stroke={isSel ? '#ffffff' : st.stroke}
-                    strokeWidth={isSel ? 3 : 1.8}
+                    stroke={isCulprit ? '#f43f5e' : isSel ? '#ffffff' : st.stroke}
+                    strokeWidth={isCulprit ? 3.5 : isSel ? 3 : 1.8}
                   />
-                  <text x="128" y="425" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
+                  <text x="144" y="424" textAnchor="middle" className="fill-white font-mono text-xs font-bold">
                     SE4
                   </text>
-                  <text x="128" y="442" textAnchor="middle" className="fill-rose-200 font-mono text-[11px] font-bold">
+                  <text x="144" y="440" textAnchor="middle" className="fill-rose-200 font-mono text-[11px] font-bold">
                     {zones.SE4.spotPriceOre} öre
                   </text>
+                  {isCulprit && (
+                    <text x="144" y="454" textAnchor="middle" className="fill-rose-300 font-mono text-[8.5px] font-extrabold">
+                      ⚠ ΔHz ORSAK
+                    </text>
+                  )}
 
-                  {/* Karlshamnsverket Oil Plume Indicator */}
                   {karlshamnActive && (
-                    <g transform="translate(154, 444)">
+                    <g transform="translate(174, 444)">
                       <circle cx="0" cy="0" r="7" fill="#f97316" className="animate-ping opacity-60" />
                       <circle cx="0" cy="0" r="5" fill="#ea580c" stroke="#fed7aa" strokeWidth="1.2" />
-                      <text x="10" y="3" className="fill-orange-300 font-mono text-[8px] font-bold">
-                        OLJA!
-                      </text>
                     </g>
                   )}
                 </g>
               );
             })()}
 
-            {/* Continental Europe / Germany Box at Bottom */}
+            {/* SOUTHERN HVDC TSO BOXES: DE (50Hertz), PL (PSE), LT (Litgrid) */}
             <g>
-              <rect
-                x="62"
-                y="500"
-                width="136"
-                height="30"
-                rx="6"
-                fill="#0f172a"
-                stroke="#64748b"
-                strokeDasharray="4 2"
-              />
-              <text x="130" y="514" textAnchor="middle" className="fill-slate-300 font-mono text-[9.5px] font-bold">
-                TYSKLAND / KONTINENTEN
+              <rect x="40" y="505" width="224" height="38" rx="6" fill="#0f172a" stroke="#64748b" strokeDasharray="4 2" />
+              <text x="152" y="520" textAnchor="middle" className="fill-slate-200 font-mono text-[8.5px] font-bold">
+                DE 50Hertz · PL PSE · LT Litgrid (HVDC)
               </text>
-              <text x="130" y="525" textAnchor="middle" className="fill-amber-300 font-mono text-[8.5px]">
-                {weather.euPriceOre} öre/kWh ({corridors.BALTIC.flowMW} MW)
+              <text
+                x="152"
+                y="534"
+                textAnchor="middle"
+                className={`font-mono text-[8.5px] font-bold ${
+                  southernHvdcNet >= 0 ? 'fill-emerald-300' : 'fill-amber-300'
+                }`}
+              >
+                {fmtFlow(southernHvdcNet)} MW ({weather.euPriceOre} öre/kWh)
               </text>
             </g>
 
-            {/* Animated Power Transmission Corridors ("Snitt") */}
-            {/* SNITT 1: SE1 -> SE2 */}
+            {/* Animated Trunk Corridors */}
             <line
-              x1="154"
+              x1="170"
               y1="132"
-              x2="150"
+              x2="166"
               y2="170"
               stroke={corridors.SNITT1.congested ? '#fb7185' : '#38bdf8'}
               strokeWidth="4"
               strokeDasharray="6 8"
               className={corridors.SNITT1.congested ? 'animate-flow-fast' : 'animate-flow'}
             />
-
-            {/* SNITT 2: SE2 -> SE3 (The Famous 1952 Bottleneck!) */}
             <line
-              x1="142"
+              x1="158"
               y1="242"
-              x2="138"
+              x2="154"
               y2="288"
               stroke={corridors.SNITT2.congested ? '#fb7185' : '#38bdf8'}
               strokeWidth="5"
               strokeDasharray="6 8"
               className={corridors.SNITT2.congested ? 'animate-flow-fast' : 'animate-flow'}
             />
-
-            {/* SNITT 4: SE3 -> SE4 */}
             <line
-              x1="132"
+              x1="148"
               y1="368"
-              x2="129"
+              x2="145"
               y2="406"
               stroke={
                 corridors.SNITT4.nonIntuitiveGlitch
@@ -314,55 +391,57 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
                     : 'animate-flow'
               }
             />
-
-            {/* BALTIC CABLE: SE4 -> EU */}
             <line
-              x1="128"
+              x1="144"
               y1="466"
-              x2="128"
-              y2="500"
-              stroke={corridors.BALTIC.currentLimitMW < 500 ? '#94a3b8' : '#f59e0b'}
+              x2="144"
+              y2="505"
+              stroke={southernHvdcNet >= 0 ? '#34d399' : '#f59e0b'}
               strokeWidth="4"
               strokeDasharray="5 7"
-              className="animate-flow-fast"
+              className={southernHvdcNet >= 0 ? 'animate-flow-reverse' : 'animate-flow-fast'}
             />
           </svg>
-
-          {/* Floating Legend bottom-left */}
-          <div className="absolute top-2.5 left-2.5 bg-slate-950/85 border border-slate-800 rounded-lg px-2 py-1.5 text-[10px] space-y-1">
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block" />
-              <span>{lang === 'sv' ? 'Kärnkraft i drift' : 'Reactor Online'}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
-              <span>{lang === 'sv' ? 'Snabbstopp / Flaskhals' : 'Outage / Bottleneck'}</span>
-            </div>
-          </div>
         </div>
 
-        {/* Right Half: 4 Zonal Telemetry Cards + Bottleneck Snitt Readouts */}
+        {/* Right Half: 4 Zonal Telemetry Cards + Trunk Bottleneck Bars */}
         <div className="md:col-span-6 flex flex-col gap-2">
           {zList.map((zId) => {
             const z = zones[zId];
             const localGen = z.genHydroMW + z.genWindMW + z.genNuclearMW + z.genThermalMW;
             const st = getZoneFill(z.spotPriceOre, z.brownout);
             const isSelected = selectedZone === zId;
+            const isCulprit = culprit.active && culprit.culpritZone === zId;
+            const zMfrr = mfrrByZone[zId];
 
             return (
               <div
                 key={zId}
                 onClick={() => onSelectZone(zId)}
                 className={`rounded-lg border p-2.5 transition cursor-pointer ${
-                  isSelected
-                    ? 'bg-slate-900/95 border-sky-400/80 shadow-[0_0_12px_rgba(56,189,248,0.15)]'
-                    : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                  isCulprit
+                    ? 'bg-rose-950/35 border-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.22)]'
+                    : isSelected
+                      ? 'bg-slate-900/95 border-sky-400/80 shadow-[0_0_12px_rgba(56,189,248,0.15)]'
+                      : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center flex-wrap gap-1.5">
                       <span className="font-mono font-bold text-sm text-white">{z.name[lang]}</span>
+                      {isCulprit && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500 text-slate-950 font-mono text-[9.5px] font-extrabold flex items-center gap-0.5 animate-pulse">
+                          <AlertCircle className="w-3 h-3" />
+                          {culprit.direction === 'down'
+                            ? lang === 'sv'
+                              ? 'DRAR NER Hz'
+                              : 'PULLS Hz DOWN'
+                            : lang === 'sv'
+                              ? 'TRYCKER UPP Hz'
+                              : 'PUSHES Hz UP'}
+                        </span>
+                      )}
                       <span className="text-[10px] text-slate-400 flex items-center gap-0.5">
                         <Thermometer className="w-3 h-3 text-sky-400" />
                         {weather.tempC[zId]}°C
@@ -375,26 +454,33 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
                     <div className="text-[10px] text-slate-400">{z.regionLabel[lang]}</div>
                   </div>
 
-                  {/* Spot Price Pill */}
                   <div className={`px-2 py-1 rounded border font-mono text-xs font-bold ${st.badgeBg}`}>
-                    {z.spotPriceOre} <span className="text-[10px] font-normal">öre/kWh</span>
+                    {z.spotPriceOre} <span className="text-[10px] font-normal">öre</span>
                   </div>
                 </div>
 
-                {/* Zonal Gen vs Demand & Emergency MFK Brownout Button */}
-                <div className="mt-2 flex items-center justify-between gap-2 text-[11px] font-mono">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-slate-300">
+                <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] font-mono">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-300">
                     <span>
-                      {lang === 'sv' ? 'Prod:' : 'Gen:'}{' '}
-                      <strong className="text-sky-300">{localGen}</strong> MW
+                      {lang === 'sv' ? 'Prod:' : 'Gen:'} <strong className="text-sky-300">{localGen}</strong>
                     </span>
                     <span>
-                      {lang === 'sv' ? 'Last:' : 'Load:'}{' '}
-                      <strong className="text-amber-300">{z.demandMW}</strong> MW
+                      {lang === 'sv' ? 'Förbr:' : 'Cons:'} <strong className="text-amber-300">{z.demandMW}</strong>
                     </span>
+                    <span>
+                      {lang === 'sv' ? 'Utl:' : 'Ext:'}{' '}
+                      <strong className={z.externalNetMW >= 0 ? 'text-emerald-300' : 'text-indigo-300'}>
+                        {fmtFlow(z.externalNetMW)}
+                      </strong>
+                    </span>
+                    {zMfrr !== 0 && (
+                      <span className="text-amber-200 font-bold">
+                        mFRR:{fmtFlow(zMfrr)}
+                      </span>
+                    )}
                     {zId === 'SE4' && karlshamnActive && (
                       <span className="text-orange-400 flex items-center gap-0.5 font-bold">
-                        <Flame className="w-3 h-3" /> +660 MW Olja
+                        <Flame className="w-3 h-3" /> +660
                       </span>
                     )}
                   </div>
@@ -405,37 +491,26 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
                       e.stopPropagation();
                       onToggleBrownout(zId);
                     }}
-                    title={
-                      lang === 'sv'
-                        ? 'Manuell Förbrukningsfrånkoppling (MFK): Släck 34% av elområdet i nödläge!'
-                        : 'Manual Load Shedding (MFK): Cut 34% of zone power in emergencies!'
-                    }
-                    className={`px-2 py-0.5 rounded text-[10px] font-sans font-semibold border flex items-center gap-1 transition ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-sans font-semibold border flex items-center gap-1 transition cursor-pointer ${
                       z.brownout
                         ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
                         : 'bg-slate-950 text-slate-400 border-slate-700 hover:border-rose-500/70 hover:text-rose-300'
                     }`}
                   >
                     <PowerOff className="w-3 h-3" />
-                    {z.brownout
-                      ? lang === 'sv'
-                        ? 'SLÄCKT (MFK)'
-                        : 'SHEDDING'
-                      : lang === 'sv'
-                        ? 'MFK-Brytare'
-                        : 'Shed Load'}
+                    {z.brownout ? 'MFK PÅ' : 'MFK'}
                   </button>
                 </div>
               </div>
             );
           })}
 
-          {/* Trunk Corridor Congestion Summary ("Snitt 2" & "Snitt 4") */}
+          {/* Domestic Trunk Corridors (Snitt 1, 2, 4) */}
           <div className="bg-slate-950/80 border border-slate-800 rounded-lg p-2 space-y-1.5">
             <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              {lang === 'sv' ? ' Flaskhalsar i Stamnätet (Överföring)' : 'Trunk Line Bottlenecks (Snitt)'}
+              {lang === 'sv' ? 'Inhemska Stamnätsflaskhalsar (Snitt)' : 'Domestic Trunk Bottlenecks (Snitt)'}
             </div>
-            {(['SNITT2', 'SNITT4', 'BALTIC'] as CorridorId[]).map((cId) => {
+            {(['SNITT1', 'SNITT2', 'SNITT4'] as CorridorId[]).map((cId) => {
               const c = corridors[cId];
               const pct = Math.min(100, Math.round((Math.abs(c.flowMW) / Math.max(1, c.currentLimitMW)) * 100));
               return (

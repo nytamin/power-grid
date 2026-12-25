@@ -10,7 +10,9 @@ Supports instant **🇬🇧 English / 🇸🇪 Svenska** switching directly in t
 
 ## 🎮 Key Mechanics & Satirical Twists
 
-- **Sacred `50.00 Hz` Grid Physics:** Balance real-time generation (`MW`) against Swedish demand + subsea exports while monitoring synchronous inertia (*svängmassa*) from hydro and nuclear plants.
+- **Sacred `50.00 Hz` Grid Physics & National Power Sums:** Live sum of total Swedish Production (`MW`), total Swedish Consumption (`MW`), Net Cross-Border TSO Exchange (`MW`), and Active Reserves (`MW`), plus a real-time **Culprit Elområde Diagnostic** pinpointing which zone (`SE1–SE4`) is pulling frequency down or pushing it up.
+- **Official 2026 SVK Reserve Cascade (`FCR-N`, `FCR-D`, `aFRR`, `mFRR`):** Modeled with Svenska kraftnät's 2026 MW volumes (`FCR-N ±226 MW`, `FCR-D +547/-528 MW`, `aFRR +97/-124 MW` expandable via PICASSO, and manual operator-dispatched `mFRR +1,300/-1,155 MW` per bidding zone).
+- **6 Cooperating Neighboring TSOs:** Coordinate with **Statnett (NO)**, **Fingrid (FI)**, **Energinet (DK)**, **50Hertz (DE)**, **PSE (PL)**, and **Litgrid (LT)** via Nordic NBM/PICASSO pooling, bilateral **Mothandel** (countertrading), and legal **HVDC Nödeffekt (EPC)** emergency power.
 - **SE1–SE4 & 1950s Trunk Bottlenecks (*Snitt 1, 2, 4*):** Watch cheap hydro/wind pile up in Luleå (`SE1`) while congested 1952 lines starve Malmö (`SE4`) during continental price spikes.
 - **The Bottleneck Billions Paradox (*Flaskhalsintäkter*):** Price gaps between north and south automatically fill your SVK vault with billions of kronor. Fixing bottlenecks makes citizens happy — *and kills your biggest revenue stream!*
 - **Karlshamnsverket (660 MW Heavy Oil):** Flip the guarded emergency switch in Blekinge when winter *Dunkelflaute* hits, burning 70,000 liters of heavy bunker oil per tick in fossil-free Sweden.

@@ -4,6 +4,7 @@ import {
   Droplets,
   FastForward,
   Globe,
+  Handshake,
   Newspaper,
   Pause,
   Play,
@@ -19,6 +20,7 @@ import { DilemmaModal } from './components/DilemmaModal';
 import { DispatchPanel } from './components/DispatchPanel';
 import { FrequencyGauge } from './components/FrequencyGauge';
 import { ProjectsAndQueuePanel } from './components/ProjectsAndQueuePanel';
+import { ReservesPanel } from './components/ReservesPanel';
 import { SwedenMap } from './components/SwedenMap';
 import { CHAPTERS } from './data/gameData';
 import {
@@ -27,22 +29,36 @@ import {
   formatSimClock,
   getChapterForTick,
   recomputeInstantGridMetrics,
+  solveEquilibriumFrequency,
   stepSimulation,
 } from './engine/simulation';
-import { DilemmaChoice, GameState, Language, ReactorId, ZoneId } from './types';
+import {
+  DilemmaChoice,
+  GameState,
+  Language,
+  NeighborTSOId,
+  ReactorId,
+  SimSpeed,
+  ZoneId,
+} from './types';
 
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>('en');
   const [muted, setMuted] = useState<boolean>(false);
-  const [selectedZone, setSelectedZone] = useState<ZoneId>('SE4');
+  const [selectedZone, setSelectedZone] = useState<ZoneId>('SE3');
   const [state, setState] = useState<GameState>(() => createInitialGameState());
 
-  // Simulation Loop Timer
+  // Calmer, much more readable simulation loop:
+  // 0.5x = 4200ms, 1x = 2500ms, 2x = 1250ms
   useEffect(() => {
-    if (state.speed === 0 || state.activeDilemma || (state.outcome !== 'playing' && state.outcome !== 'endless')) {
+    if (
+      state.speed === 0 ||
+      state.activeDilemma ||
+      (state.outcome !== 'playing' && state.outcome !== 'endless')
+    ) {
       return;
     }
-    const intervalMs = state.speed === 2 ? 480 : 950;
+    const intervalMs = state.speed === 0.5 ? 4200 : state.speed === 2 ? 1250 : 2500;
     const id = window.setInterval(() => {
       setState((prev) => {
         const next = stepSimulation(prev);
@@ -57,29 +73,186 @@ export const App: React.FC = () => {
   }, [state.speed, state.activeDilemma, state.outcome]);
 
   const chapter = getChapterForTick(state.tick);
-  const campaignPct = Math.min(100, Math.round((state.tick / CHAPTERS[CHAPTERS.length - 1].endTick) * 100));
+  const campaignPct = Math.min(
+    100,
+    Math.round((state.tick / CHAPTERS[CHAPTERS.length - 1].endTick) * 100)
+  );
 
   const toggleMute = () => {
     sound.muted = !muted;
     setMuted(!muted);
   };
 
-  // Operator Handlers
+  // Helper that updates instant metrics AND gently nudges frequency right away when operator pulls a lever
+  const applyOperatorChange = (updater: (prev: GameState) => GameState) => {
+    setState((prev) => {
+      const mid = recomputeInstantGridMetrics(updater(prev));
+      const eq = solveEquilibriumFrequency(
+        mid.uncompensatedImbalanceMW + mid.reserves.afrrActiveMW,
+        mid.reserves,
+        mid.inertiaScore
+      );
+      // Immediate partial frequency response so controls feel tactile even between slow ticks!
+      const instantFreq = Number((mid.frequencyHz + (eq - mid.frequencyHz) * 0.35).toFixed(3));
+      return recomputeInstantGridMetrics({ ...mid, frequencyHz: instantFreq });
+    });
+  };
+
   const handleHydroNorth = (val: number) => {
-    setState((prev) => recomputeInstantGridMetrics({ ...prev, hydroThrottleNorth: val }));
+    applyOperatorChange((prev) => ({ ...prev, hydroThrottleNorth: val }));
   };
 
   const handleHydroSouth = (val: number) => {
-    setState((prev) => recomputeInstantGridMetrics({ ...prev, hydroThrottleSouth: val }));
+    applyOperatorChange((prev) => ({ ...prev, hydroThrottleSouth: val }));
   };
 
   const handleWindCurtail = (val: number) => {
-    setState((prev) => recomputeInstantGridMetrics({ ...prev, windCurtailmentPct: val }));
+    applyOperatorChange((prev) => ({ ...prev, windCurtailmentPct: val }));
+  };
+
+  const handleToggleAfrr = () => {
+    sound.click(680);
+    applyOperatorChange((prev) => ({
+      ...prev,
+      reserves: {
+        ...prev.reserves,
+        afrrEnabled: !prev.reserves.afrrEnabled,
+        afrrActiveMW: !prev.reserves.afrrEnabled ? prev.reserves.afrrActiveMW : 0,
+      },
+    }));
+  };
+
+  const handleAdjustMfrr = (zone: ZoneId, deltaMW: number) => {
+    sound.click(deltaMW > 0 ? 780 : 540);
+    applyOperatorChange((prev) => {
+      const currentTotal = prev.reserves.mfrrTotalActiveMW;
+      let allowedDelta = deltaMW;
+      if (currentTotal + deltaMW > prev.reserves.mfrrUpMaxMW) {
+        allowedDelta = prev.reserves.mfrrUpMaxMW - currentTotal;
+      } else if (currentTotal + deltaMW < -prev.reserves.mfrrDownMaxMW) {
+        allowedDelta = -prev.reserves.mfrrDownMaxMW - currentTotal;
+      }
+      if (allowedDelta === 0) return prev;
+
+      const nextZoneVal = prev.reserves.mfrrByZone[zone] + allowedDelta;
+      const news = appendNews(
+        prev.news,
+        prev.tick,
+        'mFRR ENERGI (MARI)',
+        {
+          en: `Manual mFRR activated in ${zone}: ${allowedDelta > 0 ? `+${allowedDelta}` : allowedDelta} MW (Zone total: ${nextZoneVal >= 0 ? `+${nextZoneVal}` : nextZoneVal} MW).`,
+          sv: `Manuellt mFRR-avrop i ${zone}: ${allowedDelta > 0 ? `+${allowedDelta}` : allowedDelta} MW (Totalt i zon: ${nextZoneVal >= 0 ? `+${nextZoneVal}` : nextZoneVal} MW).`,
+        },
+        'info'
+      );
+      return {
+        ...prev,
+        news,
+        reserves: {
+          ...prev.reserves,
+          mfrrByZone: {
+            ...prev.reserves.mfrrByZone,
+            [zone]: nextZoneVal,
+          },
+        },
+      };
+    });
+  };
+
+  const handleResetMfrr = () => {
+    sound.click(520);
+    applyOperatorChange((prev) => ({
+      ...prev,
+      reserves: {
+        ...prev.reserves,
+        mfrrByZone: { SE1: 0, SE2: 0, SE3: 0, SE4: 0 },
+      },
+    }));
+  };
+
+  const handleTogglePicassoPool = () => {
+    sound.click(760);
+    applyOperatorChange((prev) => {
+      const nextP = !prev.nordicPicassoPool;
+      const news = appendNews(
+        prev.news,
+        prev.tick,
+        'NBM / PICASSO',
+        {
+          en: nextP
+            ? 'Joined Nordic NBM / PICASSO balancing pool with Statnett, Fingrid & Energinet (aFRR expanded to +240/-290 MW)!'
+            : 'Switched back to standalone Swedish aFRR limits (+97/-124 MW).',
+          sv: nextP
+            ? 'Anslöt till nordisk NBM / PICASSO-samkörning med Statnett, Fingrid & Energinet (aFRR höjd till +240/-290 MW)!'
+            : 'Återgick till enskild svensk aFRR-ram (+97/-124 MW).',
+        },
+        nextP ? 'good' : 'info'
+      );
+      return { ...prev, nordicPicassoPool: nextP, news };
+    });
+  };
+
+  const handleToggleHvdcEpc = () => {
+    sound.breaker(true);
+    applyOperatorChange((prev) => {
+      if (!prev.hvdcEpcActive && prev.tsoGoodwill <= 12) return prev;
+      const nextEpc = !prev.hvdcEpcActive;
+      const news = appendNews(
+        prev.news,
+        prev.tick,
+        'HVDC NÖDEFFEKT (EPC)',
+        {
+          en: nextEpc
+            ? 'EMERGENCY POWER CONTROL (EPC) ACTIVATED WITH NEIGHBOR TSOs: +1,200 MW emergency HVDC support across Fenno-Skan, Konti-Skan, Baltic, SwePol & NordBalt!'
+            : 'HVDC Emergency Power Control (EPC) deactivated. Neighboring TSOs thanked.',
+          sv: nextEpc
+            ? 'HVDC NÖDEFFEKT (EPC) AKTIVERAD MED GRANN-TSO:ER: +1 200 MW akut bistånd på Fenno-Skan, Konti-Skan, Baltic Cable, SwePol & NordBalt!'
+            : 'HVDC Nödeffekt avslutad. Grann-TSO:erna återgår till normal marknadsdrift.',
+        },
+        nextEpc ? 'warn' : 'info'
+      );
+      return { ...prev, hvdcEpcActive: nextEpc, news };
+    });
+  };
+
+  const handleSetCountertrade = (nId: NeighborTSOId, mw: number) => {
+    sound.click(660);
+    applyOperatorChange((prev) => {
+      const n = prev.neighbors[nId];
+      const news =
+        mw !== 0
+          ? appendNews(
+              prev.news,
+              prev.tick,
+              `MOTHANDEL · ${n.tsoName.toUpperCase()}`,
+              {
+                en:
+                  mw > 0
+                    ? `Bilateral countertrade agreed with ${n.tsoName} (${n.countryCode}): +${mw} MW support into ${n.primaryZone}.`
+                    : `Bilateral countertrade agreed with ${n.tsoName} (${n.countryCode}): offloading ${Math.abs(mw)} MW surplus.`,
+                sv:
+                  mw > 0
+                    ? `Mothandel avtalad med ${n.tsoName} (${n.countryCode}): +${mw} MW grannstöd in i ${n.primaryZone}.`
+                    : `Mothandel avtalad med ${n.tsoName} (${n.countryCode}): avlastar ${Math.abs(mw)} MW överskott.`,
+              },
+              'info'
+            )
+          : prev.news;
+
+      return {
+        ...prev,
+        news,
+        neighbors: {
+          ...prev.neighbors,
+          [nId]: { ...n, countertradeMW: mw },
+        },
+      };
+    });
   };
 
   const handleToggleReactor = (id: ReactorId) => {
     sound.breaker(true);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const r = prev.reactors[id];
       if (r.faultTicks > 0) return prev;
       const nextOnline = !r.online;
@@ -90,27 +263,27 @@ export const App: React.FC = () => {
         {
           en: nextOnline
             ? `${r.name} reconnected to SE3 (+${r.capacityMW} MW).`
-            : `${r.name} manually disconnected (-${r.capacityMW} MW)! Watch 50.00 Hz!`,
+            : `${r.name} manually disconnected in SE3 (-${r.capacityMW} MW)! Watch FCR-D & mFRR!`,
           sv: nextOnline
             ? `${r.name} faskopplades åter in i SE3 (+${r.capacityMW} MW).`
-            : `${r.name} kopplades ur manuellt (-${r.capacityMW} MW)! Håll koll på 50,00 Hz!`,
+            : `${r.name} kopplades ur manuellt i SE3 (-${r.capacityMW} MW)! Kolla FCR-D & mFRR!`,
         },
         nextOnline ? 'good' : 'warn'
       );
-      return recomputeInstantGridMetrics({
+      return {
         ...prev,
         news,
         reactors: {
           ...prev.reactors,
           [id]: { ...r, online: nextOnline },
         },
-      });
+      };
     });
   };
 
   const handleToggleKarlshamn = () => {
     sound.breaker(true);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const nextActive = !prev.karlshamnActive;
       const news = appendNews(
         prev.news,
@@ -118,7 +291,7 @@ export const App: React.FC = () => {
         'KARLSHAMNSVERKET',
         {
           en: nextActive
-            ? 'OIL BURNERS IGNITED IN BLEKINGE: +660 MW fossil reserve pouring into SE4 (70,000 L/tick)!'
+            ? 'OIL BURNERS IGNITED IN BLEKINGE: +660 MW fossil reserve pouring into SE4!'
             : 'Karlshamnsverket placed back in cold standby. Blekinge can breathe again.',
           sv: nextActive
             ? 'OLJEBRÄNNARNA TÄNDA I BLEKINGE: +660 MW tjockoljereserv trycks in i SE4!'
@@ -126,13 +299,13 @@ export const App: React.FC = () => {
         },
         nextActive ? 'warn' : 'info'
       );
-      return recomputeInstantGridMetrics({ ...prev, karlshamnActive: nextActive, news });
+      return { ...prev, karlshamnActive: nextActive, news };
     });
   };
 
   const handleToggleFlowBased = () => {
     sound.click(720);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const nextFB = !prev.flowBasedActive;
       const news = appendNews(
         prev.news,
@@ -148,40 +321,40 @@ export const App: React.FC = () => {
         },
         'info'
       );
-      return recomputeInstantGridMetrics({
+      return {
         ...prev,
         flowBasedActive: nextFB,
         nonIntuitiveTicks: 0,
         news,
-      });
+      };
     });
   };
 
   const handleToggleGermanThrottle = () => {
     sound.breaker(false);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const nextThrot = !prev.germanCableThrottle;
       const news = appendNews(
         prev.news,
         prev.tick,
-        'ÖSTERSJÖKABELN',
+        'ÖSTERSJÖKABLARNA',
         {
           en: nextThrot
-            ? '"UNEXPECTED TECHNICAL MAINTENANCE" declared on German subsea cable! Export capped at 220 MW. Berlin & Brussels are furious!'
-            : 'German export cable restored to full 1,400 MW capacity.',
+            ? '"UNEXPECTED TECHNICAL MAINTENANCE" declared on southern HVDC exports! Berlin & ACER are furious (use TSO Coop Mothandel/EPC for legal relief)!'
+            : 'Southern HVDC export cables restored to normal market capacity.',
           sv: nextThrot
-            ? '"OFÖRUTSETT TEKNISKT UNDERHÅLL" på Tysklandskabeln! Exporten strypt till 220 MW. Berlin rasar!'
-            : 'Tysklandskabeln öppnad till fulla 1 400 MW igen.',
+            ? '"OFÖRUTSETT TEKNISKT UNDERHÅLL" på kontinentalkablarna! Berlin & EU rasar (använd Grann-TSO Mothandel/Nödeffekt för laglig hjälp)!'
+            : 'Kontinentalkablarna öppnade till full marknadskapacitet igen.',
         },
         nextThrot ? 'warn' : 'info'
       );
-      return recomputeInstantGridMetrics({ ...prev, germanCableThrottle: nextThrot, news });
+      return { ...prev, germanCableThrottle: nextThrot, news };
     });
   };
 
   const handleToggleKvartspris = () => {
     sound.click(500);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const nextK = !prev.kvartsprisShockActive;
       const news = appendNews(
         prev.news,
@@ -197,7 +370,7 @@ export const App: React.FC = () => {
         },
         nextK ? 'warn' : 'info'
       );
-      return recomputeInstantGridMetrics({ ...prev, kvartsprisShockActive: nextK, news });
+      return { ...prev, kvartsprisShockActive: nextK, news };
     });
   };
 
@@ -226,7 +399,7 @@ export const App: React.FC = () => {
 
   const handleToggleBrownout = (zId: ZoneId) => {
     sound.breaker(true);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const nextB = !prev.zones[zId].brownout;
       const news = appendNews(
         prev.news,
@@ -242,14 +415,14 @@ export const App: React.FC = () => {
         },
         nextB ? 'crisis' : 'good'
       );
-      return recomputeInstantGridMetrics({
+      return {
         ...prev,
         news,
         zones: {
           ...prev.zones,
           [zId]: { ...prev.zones[zId], brownout: nextB },
         },
-      });
+      };
     });
   };
 
@@ -263,7 +436,7 @@ export const App: React.FC = () => {
       const news = appendNews(
         prev.news,
         prev.tick,
-        ' UPPHANDLING KLAR',
+        'UPPHANDLING KLAR',
         {
           en: `Construction started: ${target.title.en} (-${target.costMdr} Mdr SEK).`,
           sv: `Byggstart beslutad: ${target.title.sv} (-${target.costMdr} Mdr kr).`,
@@ -283,7 +456,7 @@ export const App: React.FC = () => {
 
   const handleAcceptApplicant = (appId: string) => {
     sound.cash();
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const app = prev.applicants.find((a) => a.id === appId);
       if (!app || prev.moratoriumTicks > 0) return prev;
       const z = prev.zones[app.zone];
@@ -297,7 +470,7 @@ export const App: React.FC = () => {
         },
         'warn'
       );
-      return recomputeInstantGridMetrics({
+      return {
         ...prev,
         bottleneckMdr: Number((prev.bottleneckMdr + app.feeMdr).toFixed(2)),
         publicApproval: Math.max(0, Math.min(100, prev.publicApproval + app.approvalAccept)),
@@ -310,7 +483,7 @@ export const App: React.FC = () => {
           },
         },
         news,
-      });
+      };
     });
   };
 
@@ -363,7 +536,7 @@ export const App: React.FC = () => {
 
   const handleDilemmaChoice = (choice: DilemmaChoice) => {
     sound.click(800);
-    setState((prev) => {
+    applyOperatorChange((prev) => {
       const patch = choice.effect(prev);
       const { logHeadline, ...restPatch } = patch;
       let nextNews = prev.news;
@@ -376,12 +549,12 @@ export const App: React.FC = () => {
           logHeadline.severity
         );
       }
-      return recomputeInstantGridMetrics({
+      return {
         ...prev,
         ...restPatch,
         activeDilemma: null,
         news: nextNews,
-      });
+      };
     });
   };
 
@@ -399,11 +572,16 @@ export const App: React.FC = () => {
     }));
   };
 
+  const setSimSpeed = (sp: SimSpeed) => {
+    sound.click(640);
+    setState((p) => ({ ...p, speed: sp }));
+  };
+
   return (
     <div className="min-h-screen scada-grid-bg flex flex-col">
       {/* TOP CONTROL ROOM COMMAND HEADER */}
       <header className="border-b border-slate-800 bg-slate-950/95 backdrop-blur sticky top-0 z-30">
-        <div className="max-w-[1520px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1560px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* Brand Title */}
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-center text-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.2)]">
@@ -415,18 +593,18 @@ export const App: React.FC = () => {
                   KONTROLLRUM SVERIGE: <span className="text-amber-300 font-mono">50,00 Hz</span>
                 </h1>
                 <span className="hidden md:inline-block text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950 border border-sky-700/60 text-sky-300">
-                  SUNDBYBERG SCADA v2026.12
+                  SUNDBYBERG SCADA v2026.2
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                {chapter.monthLabel[lang]} · <span className="text-slate-200 font-medium">{chapter.title[lang]}</span>
+                {chapter.monthLabel[lang]} ·{' '}
+                <span className="text-slate-200 font-medium">{chapter.title[lang]}</span>
               </p>
             </div>
           </div>
 
-          {/* Simulation Clock, Speed Controls, Audio & Language Switch */}
+          {/* Simulation Clock, Slower Speed Controls (Pause / 0.5x / 1x / 2x), Audio & Language Switch */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Campaign Progress Pill */}
             <div className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-mono flex items-center gap-2">
               <span className="text-sky-300 font-bold">{formatSimClock(state.tick)}</span>
               {!state.endlessMode ? (
@@ -438,13 +616,15 @@ export const App: React.FC = () => {
               )}
             </div>
 
-            {/* Speed Buttons: Pause / 1x / 2x */}
+            {/* Calmer Speed Buttons: Pause / 0.5x / 1x / 2x */}
             <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5">
               <button
                 type="button"
-                onClick={() => setState((p) => ({ ...p, speed: 0 }))}
+                onClick={() => setSimSpeed(0)}
                 className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
-                  state.speed === 0 ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                  state.speed === 0
+                    ? 'bg-amber-500 text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-white'
                 }`}
                 title="Pause"
               >
@@ -452,27 +632,42 @@ export const App: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setState((p) => ({ ...p, speed: 1 }))}
-                className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
-                  state.speed === 1 ? 'bg-sky-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                onClick={() => setSimSpeed(0.5)}
+                className={`px-2 py-1 rounded text-xs font-mono cursor-pointer ${
+                  state.speed === 0.5
+                    ? 'bg-teal-400 text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-white'
                 }`}
-                title="1x Normal Speed"
+                title="0.5x Calm Speed (4.2s/tick)"
               >
-                <Play className="w-3.5 h-3.5" /> 1x
+                0.5x
               </button>
               <button
                 type="button"
-                onClick={() => setState((p) => ({ ...p, speed: 2 }))}
+                onClick={() => setSimSpeed(1)}
                 className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
-                  state.speed === 2 ? 'bg-emerald-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                  state.speed === 1
+                    ? 'bg-sky-400 text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-white'
                 }`}
-                title="2x Fast Speed"
+                title="1x Normal Operator Speed (2.5s/tick)"
               >
-                <FastForward className="w-3.5 h-3.5" /> 2x
+                <Play className="w-3 h-3" /> 1x
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimSpeed(2)}
+                className={`px-2 py-1 rounded text-xs font-mono flex items-center gap-1 cursor-pointer ${
+                  state.speed === 2
+                    ? 'bg-emerald-400 text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="2x Fast Speed (1.25s/tick)"
+              >
+                <FastForward className="w-3 h-3" /> 2x
               </button>
             </div>
 
-            {/* Language Switch EN / SV */}
             <button
               type="button"
               onClick={() => {
@@ -480,23 +675,23 @@ export const App: React.FC = () => {
                 setLang((l) => (l === 'en' ? 'sv' : 'en'));
               }}
               className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-sky-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              title="Switch Language (English / Svenska)"
             >
               <Globe className="w-3.5 h-3.5 text-sky-400" />
               <span>{lang === 'en' ? '🇬🇧 EN → 🇸🇪 SV' : '🇸🇪 SV → 🇬🇧 EN'}</span>
             </button>
 
-            {/* Mute Toggle */}
             <button
               type="button"
               onClick={toggleMute}
               className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-600 text-slate-300 cursor-pointer"
-              title={muted ? 'Unmute SCADA Audio' : 'Mute SCADA Audio'}
             >
-              {muted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+              {muted ? (
+                <VolumeX className="w-4 h-4 text-rose-400" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-emerald-400" />
+              )}
             </button>
 
-            {/* Reset Shift */}
             <button
               type="button"
               onClick={handleRestart}
@@ -510,22 +705,20 @@ export const App: React.FC = () => {
       </header>
 
       {/* MAIN CONTENT CONTAINER */}
-      <main className="max-w-[1520px] w-full mx-auto px-3 sm:px-5 py-3.5 flex-1 flex flex-col gap-3.5">
-        {/* TOP KPI STRIP: Bottleneck Billions, Public Approval, EU/ACER Fury, Hydro Reservoirs */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <main className="max-w-[1560px] w-full mx-auto px-3 sm:px-5 py-3.5 flex-1 flex flex-col gap-3.5">
+        {/* TOP KPI STRIP: Bottleneck Billions, Public Approval, Neighbor TSO Goodwill, EU/ACER Fury, Hydro Reservoirs */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
           {/* 1. Flaskhalskassan */}
-          <div className="scada-panel rounded-xl p-3 flex items-center justify-between">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1">
-                <Coins className="w-3.5 h-3.5 text-amber-400" />
-                {lang === 'sv' ? 'Flaskhalsintäkter (Kassan)' : 'Bottleneck Vault (SVK)'}
-              </div>
-              <div className="font-mono text-xl font-extrabold text-amber-300 mt-0.5">
-                {state.bottleneckMdr.toFixed(1)} <span className="text-xs font-normal">Mdr kr</span>
-              </div>
-              <div className="text-[10px] font-mono text-emerald-400">
-                +{state.bottleneckRatePerTick.toFixed(2)} Mdr/tick {lang === 'sv' ? 'från prisskillnader' : 'from congestion'}
-              </div>
+          <div className="scada-panel rounded-xl p-3">
+            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1">
+              <Coins className="w-3.5 h-3.5 text-amber-400" />
+              {lang === 'sv' ? 'Flaskhalskassa (SVK)' : 'Bottleneck Vault'}
+            </div>
+            <div className="font-mono text-lg font-extrabold text-amber-300 mt-0.5">
+              {state.bottleneckMdr.toFixed(1)} <span className="text-xs font-normal">Mdr kr</span>
+            </div>
+            <div className="text-[10px] font-mono text-emerald-400">
+              +{state.bottleneckRatePerTick.toFixed(2)} Mdr/tick
             </div>
           </div>
 
@@ -557,18 +750,38 @@ export const App: React.FC = () => {
               />
             </div>
             <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv'
-                ? 'Vid 0% får du sparken av energiministern!'
-                : 'At 0% the Energy Minister fires you on live TV!'}
+              {lang === 'sv' ? '0% = Sparkad i TV!' : '0% = Fired on live TV!'}
             </div>
           </div>
 
-          {/* 3. EU / ACER Vrede */}
+          {/* 3. Grann-TSO Goodwill */}
+          <div className="scada-panel rounded-xl p-3">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+              <span className="flex items-center gap-1">
+                <Handshake className="w-3.5 h-3.5 text-indigo-400" />
+                {lang === 'sv' ? 'Grann-TSO Goodwill' : 'Neighbor TSO Trust'}
+              </span>
+              <span className="font-mono text-sm font-bold text-indigo-300">
+                {state.tsoGoodwill.toFixed(0)}%
+              </span>
+            </div>
+            <div className="h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
+              <div
+                className="h-full bg-indigo-400 transition-all duration-300"
+                style={{ width: `${state.tsoGoodwill}%` }}
+              />
+            </div>
+            <div className="text-[10px] text-slate-400 mt-1">
+              {lang === 'sv' ? 'Krävs för Mothandel & Nödeffekt' : 'Powers Mothandel & HVDC EPC'}
+            </div>
+          </div>
+
+          {/* 4. EU / ACER Vrede */}
           <div className="scada-panel rounded-xl p-3">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
               <span className="flex items-center gap-1">
                 <Scale className="w-3.5 h-3.5 text-sky-400" />
-                {lang === 'sv' ? 'EU / ACER-Vrede (Bryssel)' : 'EU / ACER Audit Fury'}
+                {lang === 'sv' ? 'EU / ACER-Vrede' : 'EU / ACER Fury'}
               </span>
               <span
                 className={`font-mono text-sm font-bold ${
@@ -587,18 +800,16 @@ export const App: React.FC = () => {
               />
             </div>
             <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv'
-                ? 'Stiger om du smygstryper Tysklandskabeln (100% = EU-tvång!)'
-                : 'Rises when throttling German exports (100% = EU takeover!)'}
+              {lang === 'sv' ? '100% = EU-tvångsförvaltning!' : '100% = Brussels takeover!'}
             </div>
           </div>
 
-          {/* 4. Norrlands Vattenmagasin */}
-          <div className="scada-panel rounded-xl p-3">
+          {/* 5. Vattenmagasin */}
+          <div className="col-span-2 lg:col-span-1 scada-panel rounded-xl p-3">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
               <span className="flex items-center gap-1">
                 <Droplets className="w-3.5 h-3.5 text-cyan-400" />
-                {lang === 'sv' ? 'Svenska Vattenmagasin' : 'Hydro Reservoir Level'}
+                {lang === 'sv' ? 'Vattenmagasin' : 'Hydro Reservoirs'}
               </span>
               <span
                 className={`font-mono text-sm font-bold ${
@@ -617,30 +828,44 @@ export const App: React.FC = () => {
               />
             </div>
             <div className="text-[10px] text-slate-400 mt-1">
-              {lang === 'sv'
-                ? 'Töm inte älvarna före januaris Dunkelflaute!'
-                : 'Save enough water for January\'s Dunkelflaute!'}
+              {lang === 'sv' ? 'Spara vatten till januari!' : 'Save water for Dunkelflaute!'}
             </div>
           </div>
         </div>
 
-        {/* SACRED 50.00 Hz FREQUENCY TELEMETRY BAR */}
+        {/* SACRED 50.00 Hz FREQUENCY TELEMETRY + NATIONAL PRODUCTION/CONSUMPTION SUM + CULPRIT ZONE */}
         <FrequencyGauge
           frequencyHz={state.frequencyHz}
           freqHistory={state.freqHistory}
           dangerTicks={state.frequencyDangerTicks}
           totalGenMW={state.totalGenMW}
           totalDemandMW={state.totalDemandMW}
-          totalExportMW={state.totalExportMW}
+          netCrossBorderMW={state.netCrossBorderMW}
+          reserves={state.reserves}
+          netSystemImbalanceMW={state.netSystemImbalanceMW}
           inertiaScore={state.inertiaScore}
-          bessAutoMW={state.bessAutoMW}
+          culprit={state.culprit}
+          zones={state.zones}
+          onSelectZone={setSelectedZone}
           lang={lang}
         />
 
         {/* MAIN 3-COLUMN CONTROL ROOM WORKSPACE */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* LEFT (4 cols): Dispatch Sliders, Nuclear, Karlshamnsverket & Dirty Tricks */}
-          <div className="lg:col-span-4">
+          {/* LEFT (4 cols): SVK 2026 Reserves (FCR-N, FCR-D, aFRR, mFRR) + Dispatch Sliders & Tricks */}
+          <div className="lg:col-span-4 space-y-3">
+            <ReservesPanel
+              reserves={state.reserves}
+              nordicPicassoPool={state.nordicPicassoPool}
+              culpritZone={state.culprit.culpritZone}
+              selectedZone={selectedZone}
+              onSelectZone={setSelectedZone}
+              onToggleAfrr={handleToggleAfrr}
+              onAdjustMfrr={handleAdjustMfrr}
+              onResetMfrr={handleResetMfrr}
+              lang={lang}
+            />
+
             <DispatchPanel
               state={state}
               lang={lang}
@@ -656,11 +881,14 @@ export const App: React.FC = () => {
             />
           </div>
 
-          {/* CENTER (5 cols): Interactive Sweden SE1–SE4 Grid Map & Bottleneck Corridors */}
+          {/* CENTER (5 cols): Interactive Sweden SE1–SE4 Grid Map + 6 External Neighbor TSOs + Culprit Alerts */}
           <div className="lg:col-span-5 h-full">
             <SwedenMap
               zones={state.zones}
               corridors={state.corridors}
+              neighbors={state.neighbors}
+              mfrrByZone={state.reserves.mfrrByZone}
+              culprit={state.culprit}
               reactors={state.reactors}
               weatherId={state.weatherId}
               karlshamnActive={state.karlshamnActive}
@@ -671,14 +899,21 @@ export const App: React.FC = () => {
             />
           </div>
 
-          {/* RIGHT (3 cols): Grid Upgrades, Connection Queue & Field Manual */}
+          {/* RIGHT (3 cols): Cooperating Neighbor TSOs (Mothandel, PICASSO, EPC), Grid Upgrades, Queue & Manual */}
           <div className="lg:col-span-3 h-full">
             <ProjectsAndQueuePanel
+              neighbors={state.neighbors}
+              nordicPicassoPool={state.nordicPicassoPool}
+              hvdcEpcActive={state.hvdcEpcActive}
+              tsoGoodwill={state.tsoGoodwill}
               projects={state.projects}
               applicants={state.applicants}
               bottleneckMdr={state.bottleneckMdr}
               moratoriumTicks={state.moratoriumTicks}
               lang={lang}
+              onTogglePicassoPool={handleTogglePicassoPool}
+              onToggleHvdcEpc={handleToggleHvdcEpc}
+              onSetCountertrade={handleSetCountertrade}
               onStartProject={handleStartProject}
               onAcceptApplicant={handleAcceptApplicant}
               onRejectApplicant={handleRejectApplicant}
@@ -687,7 +922,7 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* BOTTOM LIVE SATIRICAL NEWS WIRE ("KVÄLLSPRESSEN & DRIFTLOGG") */}
+        {/* BOTTOM LIVE SATIRICAL NEWS WIRE */}
         <section className="scada-panel rounded-xl p-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
             <Newspaper className="w-4 h-4" />
@@ -713,7 +948,9 @@ export const App: React.FC = () => {
                   className="bg-slate-900/85 border border-slate-800 rounded-lg p-2 text-xs flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded border ${badgeStyle}`}>
+                    <span
+                      className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded border ${badgeStyle}`}
+                    >
                       {item.outlet}
                     </span>
                     <span className="text-[10px] font-mono text-slate-500">{item.timeLabel}</span>

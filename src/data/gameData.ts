@@ -5,8 +5,11 @@ import {
   CorridorState,
   CrisisDilemma,
   GridProject,
+  NeighborTSOId,
+  NeighborTSOState,
   ReactorId,
   ReactorState,
+  ReserveState,
   WeatherId,
   WeatherProfile,
   ZoneId,
@@ -25,33 +28,36 @@ export const WEATHER_PROFILES: Record<WeatherId, WeatherProfile> = {
     windFactor: { SE1: 0.54, SE2: 0.56, SE3: 0.50, SE4: 0.54 },
     demandMultiplier: 1.0,
     euPriceOre: 115,
-    euPullMW: 750,
+    continentalPullFactor: 0.48,
+    nordicBalanceBiasMW: { NO: 250, FI: -450, DK: 120 },
   },
   atlantic_storm: {
     id: 'atlantic_storm',
-    name: { en: 'Storm "Babet II" (Wind Surplus!)', sv: 'Höststormen "Gudrun Jr" (Minuspriser!)' },
+    name: { en: 'Storm "Gudrun Jr" (Wind Surplus!)', sv: 'Höststormen "Gudrun Jr" (Minuspriser!)' },
     description: {
-      en: 'Gale-force winds! Wind turbines spin at 95%. Watch out for >50.50 Hz over-frequency and negative prices.',
-      sv: 'Orkanbyar! Vindkraften vräker ut el till minuspris. Se upp för överfrekvens (>50,50 Hz)!',
+      en: 'Gale-force winds! Wind turbines spin at 94% and Denmark dumps surplus wind across Öresund.',
+      sv: 'Orkanbyar! Vindkraften vräker ut el till minuspris och Danmark trycker in vindöverskott över Öresund.',
     },
     tempC: { SE1: 2, SE2: 5, SE3: 9, SE4: 11 },
     windFactor: { SE1: 0.88, SE2: 0.94, SE3: 0.90, SE4: 0.95 },
     demandMultiplier: 0.96,
-    euPriceOre: 22,
-    euPullMW: 300,
+    euPriceOre: 18,
+    continentalPullFactor: 0.15,
+    nordicBalanceBiasMW: { NO: 350, FI: -200, DK: 550 },
   },
   polar_cold: {
     id: 'polar_cold',
     name: { en: 'Siberian Cold Front', sv: 'Sibirisk Köldknäpp' },
     description: {
-      en: 'Heat pumps across Mälardalen and Skåne scream for mercy. Demand jumps sharply.',
-      sv: 'Värmepumparna i hela landet jobbar på maxvarv. Förbrukningen rusar i höjden.',
+      en: 'Heat pumps across Mälardalen, Finland, and Skåne scream for mercy. Demand jumps sharply.',
+      sv: 'Värmepumparna i hela Norden jobbar på maxvarv. Förbrukningen och exporten österut rusar.',
     },
     tempC: { SE1: -19, SE2: -14, SE3: -9, SE4: -5 },
-    windFactor: { SE1: 0.35, SE2: 0.32, SE3: 0.28, SE4: 0.30 },
-    demandMultiplier: 1.22,
-    euPriceOre: 320,
-    euPullMW: 1150,
+    windFactor: { SE1: 0.36, SE2: 0.34, SE3: 0.30, SE4: 0.32 },
+    demandMultiplier: 1.18,
+    euPriceOre: 310,
+    continentalPullFactor: 0.78,
+    nordicBalanceBiasMW: { NO: 150, FI: -850, DK: -250 },
   },
   christmas_peak: {
     id: 'christmas_peak',
@@ -61,23 +67,25 @@ export const WEATHER_PROFILES: Record<WeatherId, WeatherProfile> = {
       sv: '3,8 miljoner ugnar, bastuaggregat och elbilsladdare slås på exakt kl 15:00 till Kalle Anka.',
     },
     tempC: { SE1: -22, SE2: -15, SE3: -8, SE4: -4 },
-    windFactor: { SE1: 0.26, SE2: 0.25, SE3: 0.22, SE4: 0.24 },
-    demandMultiplier: 1.30,
-    euPriceOre: 390,
-    euPullMW: 1200,
+    windFactor: { SE1: 0.28, SE2: 0.26, SE3: 0.24, SE4: 0.26 },
+    demandMultiplier: 1.25,
+    euPriceOre: 380,
+    continentalPullFactor: 0.82,
+    nordicBalanceBiasMW: { NO: 100, FI: -950, DK: -300 },
   },
   dunkelflaute: {
     id: 'dunkelflaute',
     name: { en: 'DUNKELFLAUTE (0.3 m/s & Pitch Dark)', sv: 'DUNKELFLAUTE (Vindstilla & Smällkallt)' },
     description: {
-      en: 'Zero wind from Kiruna to Munich. Continental prices explode and suck SE4 dry via subsea cables.',
-      sv: '0,3 m/s vind från Kiruna till München. Tysklandspriset exploderar och suger SE4 torrt.',
+      en: 'Zero wind from Kiruna to Munich. Baltic, Polish & German HVDC cables pull 100% southward from SE4!',
+      sv: '0,3 m/s vind från Kiruna till München. Tysklands-, Polens- & Litauenkablarna suger SE4 helt torrt!',
     },
     tempC: { SE1: -28, SE2: -21, SE3: -14, SE4: -10 },
-    windFactor: { SE1: 0.07, SE2: 0.06, SE3: 0.05, SE4: 0.06 },
-    demandMultiplier: 1.34,
+    windFactor: { SE1: 0.08, SE2: 0.07, SE3: 0.06, SE4: 0.07 },
+    demandMultiplier: 1.30,
     euPriceOre: 920,
-    euPullMW: 1400,
+    continentalPullFactor: 1.0,
+    nordicBalanceBiasMW: { NO: 200, FI: -900, DK: -550 },
   },
   continental_crisis: {
     id: 'continental_crisis',
@@ -87,10 +95,11 @@ export const WEATHER_PROFILES: Record<WeatherId, WeatherProfile> = {
       sv: 'Kallfronten biter sig fast samtidigt som Bryssel övervakar varje megawatt på utlandskablarna.',
     },
     tempC: { SE1: -23, SE2: -17, SE3: -11, SE4: -7 },
-    windFactor: { SE1: 0.18, SE2: 0.16, SE3: 0.14, SE4: 0.15 },
-    demandMultiplier: 1.28,
+    windFactor: { SE1: 0.19, SE2: 0.18, SE3: 0.16, SE4: 0.17 },
+    demandMultiplier: 1.24,
     euPriceOre: 740,
-    euPullMW: 1400,
+    continentalPullFactor: 0.95,
+    nordicBalanceBiasMW: { NO: 180, FI: -750, DK: -400 },
   },
 };
 
@@ -103,26 +112,26 @@ export const CHAPTERS: ChapterDef[] = [
       sv: 'Kapitel 1: Flödesbaserat Kaos & Höststormar',
     },
     briefing: {
-      en: 'Welcome to Sundbyberg! Keep the grid near 50.00 Hz while testing the new EU Flow-Based capacity algorithm and surviving autumn wind surges.',
-      sv: 'Välkommen till kontrollrummet i Sundbyberg! Håll 50,00 Hz medan den nya flödesbaserade algoritmen testas i höststormarna.',
+      en: 'Welcome to Sundbyberg! Watch FCR-N (±226 MW), FCR-D, aFRR & mFRR keep 50.00 Hz stable through autumn storms.',
+      sv: 'Välkommen till Sundbyberg! Använd FCR-N (±226 MW), FCR-D, aFRR, mFRR och grann-TSO:er för att hålla 50,00 Hz.',
     },
     startTick: 0,
-    endTick: 48,
+    endTick: 40,
     defaultWeather: 'normal_autumn',
   },
   {
     index: 2,
     monthLabel: { en: 'NOV 2026', sv: 'NOV 2026' },
     title: {
-      en: 'Chapter 2: AI Datacenters & Green Steel Fever',
+      en: 'Chapter 2: AI Datacenters & Nordic Cold Front',
       sv: 'Kapitel 2: Datacenter-feber & Anslutningsstoppet',
     },
     briefing: {
-      en: 'Tech giants and green steel startups want 3,000 MW in Norrland by Tuesday. Meanwhile, the first cold snap hits.',
-      sv: 'AI-jättar och grönt stål kräver 3 000 MW i Norrland före tisdag. Samtidigt rullar första vinterkylan in.',
+      en: 'Tech giants want 3,000 MW in Norrland while Fingrid imports heavily via Aurora Line and Fenno-Skan.',
+      sv: 'AI-jättar vill ha 3 000 MW i Norrland samtidigt som Fingrid importerar för fullt via Aurora Line och Fenno-Skan.',
     },
-    startTick: 48,
-    endTick: 96,
+    startTick: 40,
+    endTick: 80,
     defaultWeather: 'polar_cold',
   },
   {
@@ -133,26 +142,26 @@ export const CHAPTERS: ChapterDef[] = [
       sv: 'Kapitel 3: Julskinke-toppen & Kvartspris-paniken',
     },
     briefing: {
-      en: 'December darkness! Households face 15-minute spot prices and peak power tariffs while every sauna and oven fires up at once.',
-      sv: 'Decembermörker! Villaägarna möter kvartspriser och effektavgifter precis när julskinkan och bastun ska igång.',
+      en: 'December darkness! Activate mFRR and coordinate countertrading (Mothandel) with Statnett & Energinet.',
+      sv: 'Decembermörker! Ropa av mFRR per elområde och kör mothandel med Statnett och Energinet när julskinkan ska in.',
     },
-    startTick: 96,
-    endTick: 144,
+    startTick: 80,
+    endTick: 120,
     defaultWeather: 'christmas_peak',
   },
   {
     index: 4,
     monthLabel: { en: 'JAN 2027', sv: 'JAN 2027' },
     title: {
-      en: 'Chapter 4: DUNKELFLAUTE & Karlshamn Oil Smoke',
-      sv: 'Kapitel 4: DUNKELFLAUTE & Tysklandsprissmittan',
+      en: 'Chapter 4: DUNKELFLAUTE & Reference Incident',
+      sv: 'Kapitel 4: DUNKELFLAUTE & Dimensionerande Fel',
     },
     briefing: {
-      en: '-28°C in the north, 0.3 m/s wind across Europe, aging reactor valves creaking, and Germany pulling max power from Skåne!',
-      sv: '-28°C i norr, 0,3 m/s vind i hela Europa, knakande kärnkraftsventiler och fullt sug i Tysklandskabeln!',
+      en: '-28°C, 0.3 m/s wind across Europe, Oskarshamn-3 valve rattling (what FCR-D 547 MW was built for!), and 1,900 MW HVDC pull!',
+      sv: '-28°C, vindstilla i Europa, knakande ventil i Oskarshamn 3 (dimensionerande fel för FCR-D 547 MW!) och maxsug på kablarna!',
     },
-    startTick: 144,
-    endTick: 196,
+    startTick: 120,
+    endTick: 165,
     defaultWeather: 'dunkelflaute',
   },
   {
@@ -163,14 +172,168 @@ export const CHAPTERS: ChapterDef[] = [
       sv: 'Kapitel 5: Slaget om Flaskhalsmiljarderna',
     },
     briefing: {
-      en: 'Survive the final winter crunch! Keep 50.00 Hz alive without running your hydro reservoirs dry, getting fired, or losing your bottleneck billions to Brussels.',
-      sv: 'Överlev sportlovskylan! Håll 50,00 Hz utan att tömma vattenmagasinen, få sparken eller bli av med flaskhalsmiljarderna till Bryssel.',
+      en: 'Survive the final winter crunch! Keep 50.00 Hz alive without depleting reservoirs, losing TSO allies, or getting fired.',
+      sv: 'Överlev sportlovskylan! Håll 50,00 Hz utan att tömma magasinen, bränna grann-TSO:ernas förtroende eller få sparken.',
     },
-    startTick: 196,
-    endTick: 245,
+    startTick: 165,
+    endTick: 205,
     defaultWeather: 'continental_crisis',
   },
 ];
+
+// Official Svenska kraftnät 2026 reserve volumes (37.75% Nordic key)
+export function createInitialReserves(): ReserveState {
+  return {
+    fcrNMaxMW: 226,
+    fcrNActiveMW: 0,
+    fcrDUpMaxMW: 547,
+    fcrDUpActiveMW: 0,
+    fcrDDownMaxMW: 528,
+    fcrDDownActiveMW: 0,
+    afrrEnabled: true,
+    afrrUpMaxMW: 97,
+    afrrDownMaxMW: 124,
+    afrrActiveMW: 0,
+    mfrrUpMaxMW: 1300,
+    mfrrDownMaxMW: 1155,
+    mfrrByZone: { SE1: 0, SE2: 0, SE3: 0, SE4: 0 },
+    mfrrTotalActiveMW: 0,
+    bessMaxMW: 0,
+    bessActiveMW: 0,
+    totalActiveMW: 0,
+  };
+}
+
+export function createInitialNeighbors(): Record<NeighborTSOId, NeighborTSOState> {
+  return {
+    NO_STATNETT: {
+      id: 'NO_STATNETT',
+      countryCode: 'NO',
+      flag: '🇳🇴',
+      tsoName: 'Statnett',
+      interconnectorName: {
+        en: 'Norway AC Ties (NO1/NO3/NO4 · 3,700 MW)',
+        sv: 'Norge AC-ledningar (NO1/NO3/NO4 · 3 700 MW)',
+      },
+      syncArea: 'nordic',
+      primaryZone: 'SE2',
+      maxCapacityMW: 3700,
+      marketFlowMW: 250,
+      countertradeMW: 0,
+      emergencyEpcMW: 0,
+      netFlowMW: 250,
+      statusNote: {
+        en: 'Mountain reservoirs full; Oslo media grumbling about "Swedish price contagion".',
+        sv: 'Fjällmagasinen välfyllda; norska VG klagar på "svenskepriser" vid export.',
+      },
+    },
+    FI_FINGRID: {
+      id: 'FI_FINGRID',
+      countryCode: 'FI',
+      flag: '🇫🇮',
+      tsoName: 'Fingrid',
+      interconnectorName: {
+        en: 'Aurora Line AC + Fenno-Skan HVDC (3,200 MW)',
+        sv: 'Aurora Line AC + Fenno-Skan HVDC (3 200 MW)',
+      },
+      syncArea: 'nordic',
+      primaryZone: 'SE3',
+      maxCapacityMW: 3200,
+      marketFlowMW: -450,
+      countertradeMW: 0,
+      emergencyEpcMW: 0,
+      netFlowMW: -450,
+      statusNote: {
+        en: 'Olkiluoto 3 running at 1,600 MW; importing extra hydro via Aurora Line.',
+        sv: 'Olkiluoto 3 går på 1 600 MW; Finland importerar norrlandsel via nya Aurora Line.',
+      },
+    },
+    DK_ENERGINET: {
+      id: 'DK_ENERGINET',
+      countryCode: 'DK',
+      flag: '🇩🇰',
+      tsoName: 'Energinet',
+      interconnectorName: {
+        en: 'Öresund AC + Konti-Skan HVDC (2,215 MW)',
+        sv: 'Öresundskablarna AC + Konti-Skan HVDC (2 215 MW)',
+      },
+      syncArea: 'nordic',
+      primaryZone: 'SE4',
+      maxCapacityMW: 2215,
+      marketFlowMW: 120,
+      countertradeMW: 0,
+      emergencyEpcMW: 0,
+      netFlowMW: 120,
+      statusNote: {
+        en: 'Exports cheap wind during gales; begs SE4 for baseload when wind dies.',
+        sv: 'Trycker in billig dansk vind i storm — dammsuger SE4 så fort vinden mojnar.',
+      },
+    },
+    DE_50HERTZ: {
+      id: 'DE_50HERTZ',
+      countryCode: 'DE',
+      flag: '🇩🇪',
+      tsoName: '50Hertz / TenneT',
+      interconnectorName: {
+        en: 'Baltic Cable HVDC (SE4 ↔ Germany · 600 MW)',
+        sv: 'Baltic Cable HVDC (SE4 ↔ Tyskland · 600 MW)',
+      },
+      syncArea: 'continental_baltic',
+      primaryZone: 'SE4',
+      maxCapacityMW: 600,
+      marketFlowMW: -290,
+      countertradeMW: 0,
+      emergencyEpcMW: 0,
+      netFlowMW: -290,
+      statusNote: {
+        en: 'Still refuses to split Germany into bidding zones (RIP Hansa PowerBridge).',
+        sv: 'Vägrar fortfarande dela upp Tyskland i elområden (RIP Hansa PowerBridge).',
+      },
+    },
+    PL_PSE: {
+      id: 'PL_PSE',
+      countryCode: 'PL',
+      flag: '🇵🇱',
+      tsoName: 'PSE',
+      interconnectorName: {
+        en: 'SwePol Link HVDC (SE4 ↔ Poland · 600 MW)',
+        sv: 'SwePol Link HVDC (SE4 ↔ Polen · 600 MW)',
+      },
+      syncArea: 'continental_baltic',
+      primaryZone: 'SE4',
+      maxCapacityMW: 600,
+      marketFlowMW: -280,
+      countertradeMW: 0,
+      emergencyEpcMW: 0,
+      netFlowMW: -280,
+      statusNote: {
+        en: 'Pulling steady megawatts south from Karlshamnconverter station.',
+        sv: 'Drar stadigt med megawatt söderut från omriktarstationen i Stärnö.',
+      },
+    },
+    LT_LITGRID: {
+      id: 'LT_LITGRID',
+      countryCode: 'LT',
+      flag: '🇱🇹',
+      tsoName: 'Litgrid',
+      interconnectorName: {
+        en: 'NordBalt HVDC (SE4 ↔ Lithuania · 700 MW)',
+        sv: 'NordBalt HVDC (SE4 ↔ Litauen · 700 MW)',
+      },
+      syncArea: 'continental_baltic',
+      primaryZone: 'SE4',
+      maxCapacityMW: 700,
+      marketFlowMW: -340,
+      countertradeMW: 0,
+      emergencyEpcMW: 0,
+      netFlowMW: -340,
+      statusNote: {
+        en: 'Synchronized with Continental Europe; relies on Nybro HVDC link.',
+        sv: 'Baltikum synkat med Kontinentaleuropa; hög last på Nybro-kabeln.',
+      },
+    },
+  };
+}
 
 export function createInitialReactors(): Record<ReactorId, ReactorState> {
   return {
@@ -213,11 +376,12 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       solarMaxMW: 80,
       baseDemandMW: 1600,
       addedIndustrialMW: 350,
-      genHydroMW: 2496,
+      genHydroMW: 2548,
       genWindMW: 1404,
       genNuclearMW: 0,
       genThermalMW: 0,
       demandMW: 1950,
+      externalNetMW: 0,
       netTransferMW: 0,
       unmetDemandMW: 0,
       spotPriceOre: 14,
@@ -233,11 +397,12 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       solarMaxMW: 160,
       baseDemandMW: 2400,
       addedIndustrialMW: 300,
-      genHydroMW: 3840,
+      genHydroMW: 3920,
       genWindMW: 3024,
       genNuclearMW: 0,
       genThermalMW: 0,
       demandMW: 2700,
+      externalNetMW: 250,
       netTransferMW: 0,
       unmetDemandMW: 0,
       spotPriceOre: 18,
@@ -258,6 +423,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       genNuclearMW: 6900,
       genThermalMW: 0,
       demandMW: 11950,
+      externalNetMW: -450,
       netTransferMW: 0,
       unmetDemandMW: 0,
       spotPriceOre: 52,
@@ -267,7 +433,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       id: 'SE4',
       code: 'SE4',
       name: { en: 'SE4 · Malmö', sv: 'SE4 · Malmö' },
-      regionLabel: { en: 'South · RIP Barsebäck & EU Cables', sv: 'Sydsverige · RIP Barsebäck & Utlandskablar' },
+      regionLabel: { en: 'South · RIP Barsebäck & 4 Export Cables', sv: 'Sydsverige · RIP Barsebäck & Utlandskablar' },
       hydroMaxMW: 300,
       windMaxMW: 2500,
       solarMaxMW: 550,
@@ -278,6 +444,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       genNuclearMW: 0,
       genThermalMW: 0,
       demandMW: 4450,
+      externalNetMW: -790,
       netTransferMW: 0,
       unmetDemandMW: 0,
       spotPriceOre: 96,
@@ -304,7 +471,7 @@ export function createInitialCorridors(): Record<CorridorId, CorridorState> {
       id: 'SNITT2',
       from: 'SE2',
       to: 'SE3',
-      name: { en: 'Cut 2 · North–South Trunk (SE2 → SE3)', sv: 'Snitt 2 · Stamnätet 1952 (SE2 → SE3)' },
+      name: { en: 'Cut 2 · 1952 Trunk (SE2 → SE3)', sv: 'Snitt 2 · Stamnätet 1952 (SE2 → SE3)' },
       vintageYear: 1952,
       baseLimitMW: 7100,
       currentLimitMW: 7100,
@@ -316,23 +483,11 @@ export function createInitialCorridors(): Record<CorridorId, CorridorState> {
       id: 'SNITT4',
       from: 'SE3',
       to: 'SE4',
-      name: { en: 'Cut 4 · Southern Bottleneck (SE3 → SE4)', sv: 'Snitt 4 · Sydvästlänken m.fl. (SE3 → SE4)' },
+      name: { en: 'Cut 4 · Southern Link (SE3 → SE4)', sv: 'Snitt 4 · Sydvästlänken m.fl. (SE3 → SE4)' },
       vintageYear: 1974,
-      baseLimitMW: 3700,
-      currentLimitMW: 3700,
+      baseLimitMW: 3900,
+      currentLimitMW: 3900,
       flowMW: 3400,
-      congested: false,
-      nonIntuitiveGlitch: false,
-    },
-    BALTIC: {
-      id: 'BALTIC',
-      from: 'SE4',
-      to: 'EU',
-      name: { en: 'Baltic / Germany Subsea Cables (SE4 → EU)', sv: 'Tysklands- & Kontinentalkablarna (SE4 → EU)' },
-      vintageYear: 1994,
-      baseLimitMW: 1400,
-      currentLimitMW: 1400,
-      flowMW: 750,
       congested: false,
       nonIntuitiveGlitch: false,
     },
@@ -372,7 +527,7 @@ export const INITIAL_APPLICANTS: ConnectionApplicant[] = [
       sv: 'Enorm vätgaselektrolysör i Boden. Nyss räddad av en akut kapitalinjektion på 1,4 miljarder euro!',
     },
     irony: {
-      en: 'Consumes as much power as two medium Swedish cities. Will definitely leave enough power for the south... right?',
+      en: 'Consumes as much power as Gothenburg. Will definitely leave enough power for the south... right?',
       sv: 'Drar lika mycket el som hela Göteborg. Det finns väl gott om el kvar till Skåne... eller?',
     },
   },
@@ -391,7 +546,7 @@ export const INITIAL_APPLICANTS: ConnectionApplicant[] = [
     },
     irony: {
       en: 'Backed by 8 billion SEK in nervous pension-fund credit guarantees.',
-      sv: ' Uppbackad av nervösa pensionsmiljarder och tre konsulter i Stockholm.',
+      sv: 'Uppbackad av nervösa pensionsmiljarder och tre konsulter i Stockholm.',
     },
   },
   {
@@ -413,8 +568,8 @@ export const INITIAL_APPLICANTS: ConnectionApplicant[] = [
     },
   },
   {
-    id: 'mälardalen-ev-mega',
-    name: 'Mälardalen Super-Mega- Laddpark',
+    id: 'malardalen-ev-mega',
+    name: 'Mälardalen Super-Mega-Laddpark',
     sector: { en: '4,000 Ultra-Fast EV Chargers', sv: '4 000 Supersnabbladdare längs E4' },
     zone: 'SE3',
     demandMW: 650,
@@ -422,7 +577,7 @@ export const INITIAL_APPLICANTS: ConnectionApplicant[] = [
     approvalAccept: 5,
     approvalReject: -4,
     pitch: {
-      en: ' guaranteed to hit maximum 650 MW load solely on sport-holiday Fridays at 16:45.',
+      en: 'Guaranteed to hit maximum 650 MW load solely on sport-holiday Fridays at 16:45.',
       sv: 'Garanterat maxuttag på 650 MW exakt kl 16:45 varje fredag före sportlovet.',
     },
     irony: {
@@ -441,7 +596,7 @@ export const INITIAL_PROJECTS: GridProject[] = [
     },
     category: 'grid',
     costMdr: 18,
-    durationTicks: 24,
+    durationTicks: 18,
     progressTicks: 0,
     status: 'available',
     description: {
@@ -456,20 +611,20 @@ export const INITIAL_PROJECTS: GridProject[] = [
   {
     id: 'bess-svangmassa',
     title: {
-      en: 'Sundbyberg Mega-Battery Park (BESS 800 MW)',
-      sv: 'Stödtjänst-Batteripark (BESS 800 MW)',
+      en: 'Prequalified FFR & FCR Battery Park (BESS 600 MW)',
+      sv: 'Förkvalificerad Stödtjänst-Batteripark (BESS 600 MW)',
     },
     category: 'flex',
     costMdr: 12,
-    durationTicks: 14,
+    durationTicks: 11,
     progressTicks: 0,
     status: 'available',
     description: {
-      en: 'Automatically absorbs ±800 MW of grid imbalance to keep 50.00 Hz rock-steady and cut FCR costs.',
-      sv: 'Balanserar automatiskt ±800 MW i realtid kring 50,00 Hz och sparar dyra FCR-stödtjänster.',
+      en: 'Adds ±600 MW ultra-fast FFR/BESS frequency containment alongside FCR-N and FCR-D!',
+      sv: 'Ger ±600 MW blixtsnabb batterireserv (FFR/BESS) som stöttar FCR-N och FCR-D automatiskt!',
     },
     irony: {
-      en: 'Battery aggregator bros immediately stop buying Ferraris once SVK owns its own batteries.',
+      en: 'Battery aggregator bros on Östermalm immediately cancel their Porsche Taycan orders.',
       sv: 'Stödtjänst-entreprenörerna på Östermalm tvingas avbeställa årets Porsche Taycan.',
     },
   },
@@ -481,7 +636,7 @@ export const INITIAL_PROJECTS: GridProject[] = [
     },
     category: 'wind',
     costMdr: 16,
-    durationTicks: 20,
+    durationTicks: 15,
     progressTicks: 0,
     status: 'available',
     description: {
@@ -501,7 +656,7 @@ export const INITIAL_PROJECTS: GridProject[] = [
     },
     category: 'wind',
     costMdr: 7,
-    durationTicks: 10,
+    durationTicks: 8,
     progressTicks: 0,
     status: 'available',
     description: {
@@ -521,15 +676,15 @@ export const INITIAL_PROJECTS: GridProject[] = [
     },
     category: 'nuclear',
     costMdr: 14,
-    durationTicks: 12,
+    durationTicks: 10,
     progressTicks: 0,
     status: 'available',
     description: {
-      en: '+18% Public Approval immediately when completed, plus a small 300 MW prototype SMR in SE4!',
+      en: '+18% Public Approval immediately when completed, plus a cute 300 MW prototype SMR in SE4!',
       sv: 'Ger +18% Folkets Tålamod via glättig presskonferens på Västkusten + 300 MW prototyp-SMR i SE4!',
     },
     irony: {
-      en: 'Politicians promised 10 reactors by Tuesday; engineers deliver one cute 300 MW kettle and a PowerPoint.',
+      en: 'Politicians promised 10 reactors by Tuesday; engineers deliver one 300 MW kettle and a PowerPoint.',
       sv: 'Politikerna lovade 10 reaktorer före lunch; ingenjörerna levererar en söt 300 MW-vattenkokare och en PowerPoint.',
     },
   },
@@ -541,7 +696,7 @@ export const INITIAL_PROJECTS: GridProject[] = [
     },
     category: 'nuclear',
     costMdr: 9,
-    durationTicks: 12,
+    durationTicks: 10,
     progressTicks: 0,
     status: 'available',
     description: {
@@ -556,168 +711,67 @@ export const INITIAL_PROJECTS: GridProject[] = [
 ];
 
 export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
-  eu_bottleneck_raid: {
-    id: 'eu_bottleneck_raid',
+  fingrid_solidarity_call: {
+    id: 'fingrid_solidarity_call',
     sender: {
-      en: 'URGENT TELEX · European Commission (DG ENER), Brussels',
-      sv: 'ILTELEGRAM · EU-kommissionen i Bryssel',
+      en: 'NORDIC TSO HOTLINE · Fingrid Control Room, Helsinki',
+      sv: 'NORDISKA TSO-LINJEN · Fingrids Kontrollrum, Helsingfors',
     },
     title: {
-      en: 'Brussels Demands 25% of Your Bottleneck Billions!',
-      sv: 'EU kräver 25% av era 85 miljarder i flaskhalsintäkter!',
+      en: 'Fingrid Requests 550 MW Emergency Reserve Support on Fenno-Skan!',
+      sv: 'Fingrid begär 550 MW akut nödeffekt via Fenno-Skan!',
     },
     body: {
-      en: 'Brussels noticed Svenska kraftnät sitting on a mountain of bottleneck billions and proposed an EU Grid Package taking 25% for continental cables. The Energy Minister is already on TikTok yelling "THEY ARE STEALING SWEDES\' MONEY!" What do you advise?',
-      sv: 'Bryssel har sett ert berg av flaskhalsmiljarder och föreslår att 25% ska gå till europeiska elnät. Energiministern står redan i TV och dundrar att "EU FÖRSÖKER STJÄLA SVENSKARNAS PENGAR!". Vad gör kontrollrummet?',
+      en: 'A freezing sensor tripped a unit in Finland right before evening sauna peak! Fingrid invokes the Nordic System Operation Agreement asking SVK for +550 MW bilateral mFRR/Nödeffekt support out of SE3 for 10 ticks.',
+      sv: 'En frusen givare löste precis ut i Finland mitt i kvällens bastutopp! Fingrid åberopar det nordiska systemdriftsavtalet och ber SVK om 550 MW nödeffekt från SE3.',
     },
     choices: [
       {
         label: {
-          en: 'Roar "Hands off Swedish billions!" & Refuse',
-          sv: 'Ryta "Rör inte våra miljarder!" & Vägra',
+          en: 'Honor Nordic TSO Solidarity (+24% TSO Goodwill, -450 MW in SE3 briefly)',
+          sv: 'Skicka nödeffekt direkt (+24% TSO-förtroende, extra export från SE3)',
         },
         tooltip: {
-          en: 'Keep all cash, +12% Public Approval, +26% EU/ACER Fury',
-          sv: 'Behåll hela kassan, +12% Folkets Tålamod, +26% EU-vrede',
+          en: 'Boosts Nordic TSO Goodwill (+24%) & earns +2.5 Mdr settlement; watch SE3 balance!',
+          sv: '+24% TSO-goodwill med grannarna & +2,5 Mdr kr ersättning — håll koll på SE3 & mFRR!',
         },
         effect: (s) => ({
-          publicApproval: Math.min(100, s.publicApproval + 12),
-          euFury: Math.min(100, s.euFury + 26),
-          logHeadline: {
-            outlet: 'SVT NYHETER',
-            severity: 'warn',
-            text: {
-              en: 'SWEDEN SLAMS FIST IN BRUSSELS: Refuses to share bottleneck billions — ACER opens infringement probe!',
-              sv: 'SVERIGE SLÅR NÄVEN I BORDET I BRYSSEL: Vägrar dela flaskhalsmiljarder — EU hotar med granskning!',
+          tsoGoodwill: Math.min(100, s.tsoGoodwill + 24),
+          bottleneckMdr: Number((s.bottleneckMdr + 2.5).toFixed(2)),
+          neighbors: {
+            ...s.neighbors,
+            FI_FINGRID: {
+              ...s.neighbors.FI_FINGRID,
+              countertradeMW: -450,
             },
           },
-        }),
-      },
-      {
-        label: {
-          en: 'Pay 16 Mdr SEK "Solidarity Contribution" to Brussels',
-          sv: 'Skicka 16 miljarder i "EU-solidaritet" till Bryssel',
-        },
-        tooltip: {
-          en: '-16 Mdr SEK, -25% EU Fury, -15% Public Approval',
-          sv: '-16 Mdr kr, -25% EU-vrede, -15% Folkets Tålamod',
-        },
-        effect: (s) => ({
-          bottleneckMdr: Math.max(0, s.bottleneckMdr - 16),
-          euFury: Math.max(0, s.euFury - 25),
-          publicApproval: Math.max(0, s.publicApproval - 15),
           logHeadline: {
-            outlet: 'AFTONBLADET CHOCK',
-            severity: 'crisis',
-            text: {
-              en: 'OUTRAGE: SVK wires 16 billion SEK of Swedish power fees to Brussels while Skåne freezes!',
-              sv: 'MILJARDRÅNET: SVK skickar 16 svenska elmiljarder till Bryssel mitt i vintern — rasande villaägare!',
-            },
-          },
-        }),
-      },
-      {
-        label: {
-          en: 'Publish DN Debatt op-ed promising future southern rebates',
-          sv: 'Skriv DN Debatt-artikel om att återföra pengar till SE4',
-        },
-        tooltip: {
-          en: '-8 Mdr SEK immediate rebate, +10% Public Approval, +8% EU Fury',
-          sv: '-8 Mdr kr direkt till sydsvenska kunder, +10% Tålamod, +8% EU-vrede',
-        },
-        effect: (s) => ({
-          bottleneckMdr: Math.max(0, s.bottleneckMdr - 8),
-          publicApproval: Math.min(100, s.publicApproval + 10),
-          euFury: Math.min(100, s.euFury + 8),
-          logHeadline: {
-            outlet: 'DN DEBATT',
+            outlet: 'YLE / SVT',
             severity: 'good',
             text: {
-              en: 'SVK GENERAL DIRECTOR CHALLENGES EU RULES: Returns 8 billion SEK of bottleneck cash directly to households.',
-              sv: 'SVK UTMANAR REGELVERKET PÅ DN DEBATT: Dela ut 8 flaskhalsmiljarder direkt till hårt prövade elanvändare!',
-            },
-          },
-        }),
-      },
-    ],
-  },
-
-  oskarshamn_valve_january: {
-    id: 'oskarshamn_valve_january',
-    sender: {
-      en: 'SCRAM ALARM · Oskarshamn 3 Control Room (1,450 MW)',
-      sv: 'SNABBSTOPPSLARM · Oskarshamn 3 (1 450 MW)',
-    },
-    title: {
-      en: 'Unplanned Valve Vibration in World\'s Largest BWR!',
-      sv: 'Oplanerat ventilstillestånd i Oskarshamn 3 mitt i vintern!',
-    },
-    body: {
-      en: 'Right as temperatures plunge, a feedwater valve from 1985 started rattling in Oskarshamn 3 (1,450 MW). Shutting down for 18 ticks guarantees safety, or you can fly in retired legend Bengt by helicopter for an expensive hot-fix.',
-      sv: 'Exakt när vinterkylan biter till skramlar en matarvattenventil från 1985 i Oskarshamn 3 (1 450 MW). Ett oplanerat stopp slår bort 1 450 MW direkt i SE3!',
-    },
-    choices: [
-      {
-        label: {
-          en: 'Standard Shutdown (Oskarshamn 3 offline for 18 ticks)',
-          sv: 'Ta reaktorn ur drift för reparation (18 tick)',
-        },
-        tooltip: {
-          en: 'Lose 1,450 MW in SE3! Prepare Hydro & Karlshamnsverket immediately!',
-          sv: 'Tappar 1 450 MW direkt! Gör redo vattenkraften och Karlshamnsverket!',
-        },
-        effect: (s) => ({
-          reactors: {
-            ...s.reactors,
-            oskarshamn3: {
-              ...s.reactors.oskarshamn3,
-              online: false,
-              faultTicks: 18,
-              faultReason: {
-                en: '1985 valve overhaul',
-                sv: 'Ventilrenovering (årgång 1985)',
-              },
-            },
-          },
-          logHeadline: {
-            outlet: 'EXPRESSEN LARM',
-            severity: 'crisis',
-            text: {
-              en: 'WINTER SHOCK: Oskarshamn 3 shuts down unexpectedly — 1,450 MW vanishes from southern grid!',
-              sv: 'VINTERCHOCKEN: Oplanerat snabbstopp i Oskarshamn 3 — 1 450 MW försvinner mitt i köldknäppen!',
+              en: 'NORDIC BROTHERHOOD: Svenska kraftnät sends emergency megawatts across Fenno-Skan to keep Finnish saunas warm.',
+              sv: 'NORDISK SOLIDARITET: Svenska kraftnät skickar nödeffekt via Fenno-Skan — räddar finska bastukvällen!',
             },
           },
         }),
       },
       {
         label: {
-          en: 'Charter Helicopter for Retired Engineer Bengt (-6.5 Mdr SEK)',
-          sv: 'Flyg in pensionerade ventil-Bengt med helikopter (-6,5 Mdr kr)',
+          en: 'Politely Decline ("Sorry Helsinki, SE3 is tight too!")',
+          sv: 'Neka artigt ("Tyvärr Helsingfors, SE3 går på knäna!")',
         },
         tooltip: {
-          en: 'Costs 6.5 Mdr SEK overtime, reactor only offline for 4 ticks',
-          sv: 'Kostar 6,5 Mdr kr i akutjour, men stoppet kortas till 4 tick!',
+          en: 'Protects SE3 MW balance, -18% Neighbor TSO Goodwill',
+          sv: 'Sparar dina MW i SE3, men -18% förtroende hos grann-TSO:erna',
         },
         effect: (s) => ({
-          bottleneckMdr: Math.max(0, s.bottleneckMdr - 6.5),
-          reactors: {
-            ...s.reactors,
-            oskarshamn3: {
-              ...s.reactors.oskarshamn3,
-              online: false,
-              faultTicks: 4,
-              faultReason: {
-                en: 'Bengt tightening bolt',
-                sv: 'Bengt drar åt bulten',
-              },
-            },
-          },
+          tsoGoodwill: Math.max(0, s.tsoGoodwill - 18),
           logHeadline: {
-            outlet: 'DAGENS INDUSTRI',
+            outlet: 'HELSINGIN SANOMAT',
             severity: 'warn',
             text: {
-              en: 'HERO IN OVERALLS: 79-year-old retiree flown by Black Hawk to fix Oskarshamn 3 valve in record time.',
-              sv: 'HJÄLTEN I OVERALL: 79-årige Bengt flögs in med helikopter — räddar Oskarshamn 3 på rekordtid!',
+              en: 'FROSTY LINE TO SUNDBYBERG: Sweden refuses emergency Fenno-Skan support — Fingrid activates domestic peak gas.',
+              sv: 'KYLIGT MELLAN SYSTEMOPERATÖRERNA: Sverige nekade Finland nödeffekt på Fenno-Skan.',
             },
           },
         }),
@@ -737,7 +791,7 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
     },
     body: {
       en: 'Heavy industry groups (SKGS & Svemin) warn that speculative AI server halls are crowding out real factories and spiking household prices. Do you declare SVK\'s historic 7-month Connection Moratorium (Anslutningsstopp)?',
-      sv: ' Basindustrin larmar om att spekulativa AI-serverhallar dammsuger elnätet och pressar upp priserna för hushållen. Vill du införa det historiska 7-månaders anslutningsstoppet för storförbrukare?',
+      sv: 'Basindustrin larmar om att spekulativa AI-serverhallar dammsuger elnätet och pressar upp priserna för hushållen. Vill du införa det historiska 7-månaders anslutningsstoppet för storförbrukare?',
     },
     choices: [
       {
@@ -746,11 +800,11 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
           sv: 'Inför tillfälligt Anslutningsstopp (Andningspaus!)',
         },
         tooltip: {
-          en: 'Freezes new megawatt hogs for 45 ticks, +8% Public Approval',
-          sv: 'Pausar nya effektmonster i 45 tick, +8% Folkets Tålamod',
+          en: 'Freezes new megawatt hogs for 35 ticks, +8% Public Approval',
+          sv: 'Pausar nya effektmonster i 35 tick, +8% Folkets Tålamod',
         },
         effect: (s) => ({
-          moratoriumTicks: 45,
+          moratoriumTicks: 35,
           publicApproval: Math.min(100, s.publicApproval + 8),
           logHeadline: {
             outlet: 'TIDNINGEN NÄRINGSLIVET',
@@ -794,70 +848,169 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
     ],
   },
 
-  ringhals_jellyfish: {
-    id: 'ringhals_jellyfish',
+  oskarshamn_valve_january: {
+    id: 'oskarshamn_valve_january',
     sender: {
-      en: 'MARINE INTAKE ALARM · Ringhals Nuclear Plant',
-      sv: 'KYLVATTENLARM · Ringhals Kärnkraftverk',
+      en: 'DIMENSIONING FAULT ALARM · Oskarshamn 3 (1,450 MW)',
+      sv: 'DIMENSIONERANDE FEL · Oskarshamn 3 (1 450 MW)',
     },
     title: {
-      en: '40 Tons of Moon Jellyfish Clogged the Cooling Intake!',
-      sv: '40 ton öronmaneter i kylvattenintaget på Ringhals!',
+      en: 'Reference Incident! Unplanned Valve Trip in Oskarshamn 3!',
+      sv: 'Dimensionerande fel! Snabbstopp i Oskarshamn 3 mitt i vintern!',
     },
     body: {
-      en: 'Sweden\'s proud nuclear baseload meets its ancient arch-nemesis: squishy cnidarians from the Kattegat! Ringhals output will drop unless divers clear the screens immediately.',
-      sv: 'Sveriges stolta planerbara baskraft har mött sin uråldriga ärkefiende: slemmiga öronmaneter från Kattegatt! Hur hanterar vi silarna?',
+      en: 'A 1985 feedwater valve rattled loose in Oskarshamn 3 (1,450 MW in SE3) — the exact reference incident FCR-D Up (547 MW) is dimensioned for! FCR-D will catch the initial drop, then YOU must activate mFRR Up (+MW in SE3) or Statnett/Fingrid Mothandel!',
+      sv: 'En ventil från 1985 skramlade loss i Oskarshamn 3 (1 450 MW i SE3) — exakt det dimensionerande fel som FCR-D Upp (547 MW) är byggt för! FCR-D fångar fallet, men DU måste ropa av mFRR Upp i SE3 eller begära Mothandel!',
     },
     choices: [
       {
         label: {
-          en: 'Deploy Emergency Frogmen & Suction Barges (-3.5 Mdr SEK)',
-          sv: 'Sätt in akutdykare och slamsugningspråm (-3,5 Mdr kr)',
+          en: 'Standard Shutdown (Offline 14 ticks — activate mFRR Up in SE3!)',
+          sv: 'Ta reaktorn ur drift (14 tick — aktivera mFRR Upp i SE3!)',
         },
         tooltip: {
-          en: 'Pay 3.5 Mdr SEK, keep Ringhals 2,200 MW 100% online!',
-          sv: 'Kostar 3,5 Mdr kr, men Ringhals (2 200 MW) rullar vidare utan stopp!',
+          en: 'SE3 loses 1,450 MW! FCR-D Up (547 MW) saturates — call mFRR Up to restore 50.00 Hz!',
+          sv: 'SE3 tappar 1 450 MW! FCR-D Upp (547 MW) slår i taket — ropa av mFRR Upp direkt!',
         },
         effect: (s) => ({
-          bottleneckMdr: Math.max(0, s.bottleneckMdr - 3.5),
+          reactors: {
+            ...s.reactors,
+            oskarshamn3: {
+              ...s.reactors.oskarshamn3,
+              online: false,
+              faultTicks: 14,
+              faultReason: {
+                en: '1985 valve overhaul',
+                sv: 'Ventilrenovering (årgång 1985)',
+              },
+            },
+          },
           logHeadline: {
-            outlet: 'GP NYHETER',
-            severity: 'info',
+            outlet: 'EXPRESSEN LARM',
+            severity: 'crisis',
             text: {
-              en: 'JELLYFISH CRISIS AVERTED: Divers vacuum 40 tons of goo off Ringhals cooling screens.',
-              sv: 'MANETKRISEN AVVÄRJD: Dykare sög bort 40 ton slem ur Ringhals kylvattenintag!',
+              en: 'REFERENCE INCIDENT IN SE3: Oskarshamn 3 trips (-1,450 MW) — FCR-D Up (547 MW) fully activated!',
+              sv: 'SNABBSTOPP I OSKARSHAMN 3 (-1 450 MW i SE3): FCR-D Upp (547 MW) fullt aktiverad — ropa av mFRR!',
             },
           },
         }),
       },
       {
         label: {
-          en: 'Trip Ringhals for Manual Cleaning (Offline 12 ticks)',
-          sv: 'Snabbstoppa Ringhals och rensa manuellt (12 tick)',
+          en: 'Fly in Retired Engineer Bengt by Helicopter (-6.5 Mdr SEK, 4 ticks)',
+          sv: 'Flyg in pensionerade ventil-Bengt med helikopter (-6,5 Mdr kr, 4 tick)',
         },
         tooltip: {
-          en: 'Free, but Ringhals (2,200 MW) drops offline for 12 ticks!',
-          sv: 'Gratis, men 2 200 MW kärnkraft försvinner i 12 tick!',
+          en: 'Costs 6.5 Mdr SEK overtime, reactor only offline for 4 ticks',
+          sv: 'Kostar 6,5 Mdr kr i akutjour, men stoppet kortas till 4 tick!',
         },
         effect: (s) => ({
+          bottleneckMdr: Math.max(0, s.bottleneckMdr - 6.5),
           reactors: {
             ...s.reactors,
-            ringhals: {
-              ...s.reactors.ringhals,
+            oskarshamn3: {
+              ...s.reactors.oskarshamn3,
               online: false,
-              faultTicks: 12,
+              faultTicks: 4,
               faultReason: {
-                en: 'Moon jellyfish invasion',
-                sv: 'Öronmanet-invasion i kylvattnet',
+                en: 'Bengt tightening bolt',
+                sv: 'Bengt drar åt bulten',
               },
             },
           },
           logHeadline: {
-            outlet: 'AFTONBLADET CHOCK',
-            severity: 'crisis',
+            outlet: 'DAGENS INDUSTRI',
+            severity: 'warn',
             text: {
-              en: 'SLIME BLACKOUT THREAT: Jellyfish shut down 2,200 MW at Ringhals — "Impossible to predict!"',
-              sv: 'SLEM-STOPPET: Öronmaneter slog precis ut 2 200 MW på Ringhals — "Omöjligt att förutse!"',
+              en: 'HERO IN OVERALLS: 79-year-old retiree flown by helicopter to fix Oskarshamn 3 valve in record time.',
+              sv: 'HJÄLTEN I OVERALL: 79-årige Bengt flögs in med helikopter — räddar Oskarshamn 3 på rekordtid!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  eu_bottleneck_raid: {
+    id: 'eu_bottleneck_raid',
+    sender: {
+      en: 'URGENT TELEX · European Commission (DG ENER), Brussels',
+      sv: 'ILTELEGRAM · EU-kommissionen i Bryssel',
+    },
+    title: {
+      en: 'Brussels Demands 25% of Your Bottleneck Billions!',
+      sv: 'EU kräver 25% av era 85 miljarder i flaskhalsintäkter!',
+    },
+    body: {
+      en: 'Brussels noticed Svenska kraftnät sitting on a mountain of bottleneck billions and proposed an EU Grid Package taking 25% for continental cables. Meanwhile Energy Minister Ebba is on live TV yelling "THEY ARE STEALING SWEDES\' MONEY!"',
+      sv: 'Bryssel har sett ert berg av flaskhalsmiljarder och föreslår att 25% ska gå till europeiska elnät. Energiministern dundrar i TV att "EU FÖRSÖKER STJÄLA SVENSKARNAS PENGAR!". Vad gör kontrollrummet?',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Roar "Hands off Swedish billions!" & Refuse',
+          sv: 'Ryta "Rör inte våra miljarder!" & Vägra',
+        },
+        tooltip: {
+          en: 'Keep all cash, +12% Public Approval, +24% EU/ACER Fury',
+          sv: 'Behåll hela kassan, +12% Folkets Tålamod, +24% EU-vrede',
+        },
+        effect: (s) => ({
+          publicApproval: Math.min(100, s.publicApproval + 12),
+          euFury: Math.min(100, s.euFury + 24),
+          logHeadline: {
+            outlet: 'SVT NYHETER',
+            severity: 'warn',
+            text: {
+              en: 'SWEDEN SLAMS FIST IN BRUSSELS: Refuses to share bottleneck billions — ACER opens probe!',
+              sv: 'SVERIGE SLÅR NÄVEN I BORDET I BRYSSEL: Vägrar dela flaskhalsmiljarder — EU hotar med granskning!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Publish DN Debatt op-ed returning 8 Mdr SEK directly to SE3/SE4',
+          sv: 'Skriv DN Debatt-artikel och dela ut 8 Mdr kr till SE3/SE4-kunder',
+        },
+        tooltip: {
+          en: '-8 Mdr SEK immediate rebate, +12% Public Approval, +6% EU Fury',
+          sv: '-8 Mdr kr direkt till sydsvenska kunder, +12% Tålamod, +6% EU-vrede',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, s.bottleneckMdr - 8),
+          publicApproval: Math.min(100, s.publicApproval + 12),
+          euFury: Math.min(100, s.euFury + 6),
+          logHeadline: {
+            outlet: 'DN DEBATT',
+            severity: 'good',
+            text: {
+              en: 'SVK GENERAL DIRECTOR CHALLENGES EU RULES: Returns 8 billion SEK of bottleneck cash directly to households.',
+              sv: 'SVK UTMANAR REGELVERKET PÅ DN DEBATT: Återför 8 flaskhalsmiljarder direkt till pressade elkunder!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Fund Joint Nordic-Baltic MARI/PICASSO Upgrade (-12 Mdr SEK)',
+          sv: 'Finansiera nordisk-baltisk MARI/PICASSO-pott (-12 Mdr kr)',
+        },
+        tooltip: {
+          en: '-12 Mdr SEK, -25% EU Fury, +15% Neighbor TSO Goodwill, -8% Public Approval',
+          sv: '-12 Mdr kr, -25% EU-vrede, +15% TSO-goodwill, -8% Folkets Tålamod',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, s.bottleneckMdr - 12),
+          euFury: Math.max(0, s.euFury - 25),
+          tsoGoodwill: Math.min(100, s.tsoGoodwill + 15),
+          publicApproval: Math.max(0, s.publicApproval - 8),
+          logHeadline: {
+            outlet: 'EUROPAPORTALEN',
+            severity: 'info',
+            text: {
+              en: 'COMPROMISE IN BRUSSELS: SVK invests 12 billion SEK in joint Nordic-European grid balancing.',
+              sv: 'KOMPROMISS I BRYSSEL: SVK lägger 12 miljarder på gemensamma nordisk-europeiska balansnät.',
             },
           },
         }),

@@ -1,7 +1,9 @@
 import {
   CHAPTERS,
   createInitialCorridors,
+  createInitialNeighbors,
   createInitialReactors,
+  createInitialReserves,
   createInitialZones,
   INITIAL_APPLICANTS,
   INITIAL_PROJECTS,
@@ -10,8 +12,11 @@ import {
 } from '../data/gameData';
 import {
   Bilingual,
+  FrequencyCulprit,
   GameState,
+  NeighborTSOId,
   NewsItem,
+  ReserveState,
   WeatherId,
   ZoneId,
 } from '../types';
@@ -27,12 +32,172 @@ export function getChapterForTick(tick: number) {
 
 export function formatSimClock(tick: number): string {
   const ch = getChapterForTick(tick);
-  const day = Math.min(28, 1 + Math.floor((tick - ch.startTick) * 0.55));
-  const hour = (tick * 3 + 7) % 24;
+  const day = Math.min(28, 1 + Math.floor((tick - ch.startTick) * 0.68));
+  const hour = (tick * 2 + 7) % 24;
   const quarter = (tick * 15) % 60;
   const hh = String(hour).padStart(2, '0');
   const mm = String(quarter).padStart(2, '0');
   return `D${day} ${hh}:${mm}`;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+/**
+ * Computes automatic containment reserve activations (FCR-N, FCR-D Up/Down, BESS)
+ * at a given grid frequency f (Hz), following Svenska kraftnät's technical specs:
+ *  - FCR-N (±226 MW): linear in 49.90 .. 50.10 Hz
+ *  - FCR-D Up (+547 MW): linear in 49.90 .. 49.50 Hz
+ *  - FCR-D Down (-528 MW): linear in 50.10 .. 50.50 Hz
+ */
+export function evaluateContainmentAtFreq(
+  f: number,
+  reserves: ReserveState
+): { fcrN: number; fcrDUp: number; fcrDDown: number; bess: number; totalAutoContainment: number } {
+  const fcrN = Math.round(clamp((50.0 - f) / 0.1, -1, 1) * reserves.fcrNMaxMW);
+  const fcrDUp = f < 49.9 ? Math.round(clamp((49.9 - f) / 0.4, 0, 1) * reserves.fcrDUpMaxMW) : 0;
+  const fcrDDown = f > 50.1 ? -Math.round(clamp((f - 50.1) / 0.4, 0, 1) * reserves.fcrDDownMaxMW) : 0;
+  const bess =
+    reserves.bessMaxMW > 0
+      ? Math.round(clamp((50.0 - f) / 0.28, -1, 1) * reserves.bessMaxMW)
+      : 0;
+
+  return {
+    fcrN,
+    fcrDUp,
+    fcrDDown,
+    bess,
+    totalAutoContainment: fcrN + fcrDUp + fcrDDown + bess,
+  };
+}
+
+/**
+ * Solves for the physical quasi-steady-state Nordic synchronous frequency where:
+ *   imbalanceAfterFRR + FCR_N(f) + FCR_D(f) + BESS(f) - (f - 50.0) * naturalStiffness == 0
+ */
+export function solveEquilibriumFrequency(
+  imbalanceAfterFRR: number,
+  reserves: ReserveState,
+  inertiaScore: number
+): number {
+  const naturalStiffnessMWPerHz = 1150 + inertiaScore * 700; // Nordic synchronous load/turbine damping
+  let lo = 48.65;
+  let hi = 51.35;
+
+  for (let i = 0; i < 26; i++) {
+    const mid = 0.5 * (lo + hi);
+    const cont = evaluateContainmentAtFreq(mid, reserves).totalAutoContainment;
+    const naturalAbsorbed = (mid - 50.0) * naturalStiffnessMWPerHz;
+    const net = imbalanceAfterFRR + cont - naturalAbsorbed;
+    if (net > 0) {
+      // Still surplus power -> frequency must be higher
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return 0.5 * (lo + hi);
+}
+
+function buildCulpritDiagnosis(
+  state: GameState,
+  zoneDeltasMW: Record<ZoneId, number>,
+  uncompensatedImbalanceMW: number
+): FrequencyCulprit {
+  const freqDev = state.frequencyHz - 50.0;
+  const significant = Math.abs(freqDev) >= 0.025 || Math.abs(uncompensatedImbalanceMW) >= 180;
+
+  if (!significant) {
+    return {
+      active: false,
+      direction: 'stable',
+      culpritZone: null,
+      culpritDeltaMW: 0,
+      zoneDeltasMW,
+      explanation: {
+        en: 'All four bidding zones (SE1–SE4) balanced near 50.00 Hz.',
+        sv: 'Samtliga fyra elområden (SE1–SE4) är i god balans kring 50,00 Hz.',
+      },
+    };
+  }
+
+  const pullingDown = freqDev < -0.02 || (Math.abs(freqDev) <= 0.02 && uncompensatedImbalanceMW < 0);
+  const zOrder: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
+
+  let culpritZone: ZoneId = 'SE3';
+  let extremeVal = pullingDown ? Infinity : -Infinity;
+
+  for (const zId of zOrder) {
+    const val = zoneDeltasMW[zId];
+    if (pullingDown && val < extremeVal) {
+      extremeVal = val;
+      culpritZone = zId;
+    } else if (!pullingDown && val > extremeVal) {
+      extremeVal = val;
+      culpritZone = zId;
+    }
+  }
+
+  const z = state.zones[culpritZone];
+  const anyReactorDown = Object.values(state.reactors).some((r) => !r.online || r.faultTicks > 0);
+  let explanation: Bilingual;
+
+  if (pullingDown) {
+    if (culpritZone === 'SE3' && anyReactorDown) {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): Nuclear reactor outage + central demand deficit is pulling frequency DOWN! Call mFRR Up in SE3 or Nordic Mothandel.`,
+        sv: `${culpritZone} (${extremeVal} MW): Kärnkraftsbortfall & hög förbrukning i Mellansverige drar NER frekvensen! Ropa av mFRR Upp i SE3 eller kör Mothandel.`,
+      };
+    } else if (culpritZone === 'SE4' && z.externalNetMW < -950) {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): Heavy HVDC exports (DE/PL/LT/DK) & weak southern wind draining Skåne — pulling frequency DOWN!`,
+        sv: `${culpritZone} (${extremeVal} MW): Stort exportsug på utlandskablarna (DE/PL/LT/DK) & effektunderskott i söder drar NER frekvensen!`,
+      };
+    } else if (z.addedIndustrialMW >= 800) {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): Hungry new datacenters/green-steel load in ${culpritZone} outpacing generation — pulling frequency DOWN!`,
+        sv: `${culpritZone} (${extremeVal} MW): Nya elslukande serverhallar/industrier i ${culpritZone} drar NER systemfrekvensen!`,
+      };
+    } else if (culpritZone === 'SE1' || culpritZone === 'SE2') {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): Low northern wind / throttled hydro in ${culpritZone} reducing supply — pulling frequency DOWN!`,
+        sv: `${culpritZone} (${extremeVal} MW): Låg vind- eller neddragen vattenkraft i ${culpritZone} ger effektunderskott som drar NER frekvensen!`,
+      };
+    } else {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): Winter heating surge & local generation deficit in ${culpritZone} pulling frequency DOWN!`,
+        sv: `${culpritZone} (${extremeVal} MW): Värmepumpstopp och lokalt effektunderskott i ${culpritZone} drar NER frekvensen!`,
+      };
+    }
+  } else {
+    // Pushing frequency UP (> 50.00 Hz)
+    if (state.weatherId === 'atlantic_storm' || z.genWindMW > z.windMaxMW * 0.72) {
+      explanation = {
+        en: `${culpritZone} (+${extremeVal} MW): Gale-force wind power surge in ${culpritZone} pushing frequency UP! Curtail wind, lower hydro, or call mFRR Down.`,
+        sv: `${culpritZone} (+${extremeVal} MW): Vindkraftsstorm i ${culpritZone} trycker UPP frekvensen över 50 Hz! Spilla vind, sänk vattenkraft eller ropa av mFRR Ned.`,
+      };
+    } else if (z.brownout) {
+      explanation = {
+        en: `${culpritZone} (+${extremeVal} MW): Active MFK load-shedding in ${culpritZone} created a power surplus pushing frequency UP!`,
+        sv: `${culpritZone} (+${extremeVal} MW): Frånkopplad last (MFK) i ${culpritZone} skapar effektöverskott som trycker UPP frekvensen!`,
+      };
+    } else {
+      explanation = {
+        en: `${culpritZone} (+${extremeVal} MW): Excess hydro / mFRR dispatch in ${culpritZone} pushing frequency UP above 50.00 Hz!`,
+        sv: `${culpritZone} (+${extremeVal} MW): Överproduktion / högt mFRR-pådrag i ${culpritZone} trycker UPP frekvensen över 50,00 Hz!`,
+      };
+    }
+  }
+
+  return {
+    active: true,
+    direction: pullingDown ? 'down' : 'up',
+    culpritZone,
+    culpritDeltaMW: extremeVal,
+    zoneDeltasMW,
+    explanation,
+  };
 }
 
 export function createInitialGameState(): GameState {
@@ -43,18 +208,18 @@ export function createInitialGameState(): GameState {
       outlet: 'SVENSKA KRAFTNÄT',
       severity: 'info',
       headline: {
-        en: 'SHIFT START IN SUNDBYBERG: Target 50.00 Hz. Bottleneck account holds 64.0 billion SEK ("Hands off, Brussels!").',
-        sv: 'SKIFTSTART I SUNDBYBERG: Håll 50,00 Hz. På kontot ligger 64,0 miljarder i flaskhalsintäkter ("Rör inte, Bryssel!").',
+        en: 'SHIFT START IN SUNDBYBERG: 2026 reserves armed — FCR-N (±226 MW), FCR-D (+547/-528 MW), aFRR (+97/-124 MW), mFRR (+1,300/-1,155 MW).',
+        sv: 'SKIFTSTART I SUNDBYBERG: 2026 års reserver redo — FCR-N (±226 MW), FCR-D (+547/-528 MW), aFRR (+97/-124 MW), mFRR (+1 300/-1 155 MW).',
       },
     },
     {
       id: 'init-2',
       timeLabel: 'D1 07:00',
-      outlet: 'NORD POOL',
+      outlet: 'NORDIC RCC',
       severity: 'info',
       headline: {
-        en: '15-minute spot pricing (Kvartspris) is live! Villa owners are nervously watching their heat-pump apps.',
-        sv: 'Kvartspris och effektavgifter är igång! Villaägarna stirrar nervöst på sina el-appar.',
+        en: 'Connected to Statnett (NO), Fingrid (FI), Energinet (DK), 50Hertz (DE), PSE (PL) & Litgrid (LT).',
+        sv: 'Samkörning aktiv med Statnett (NO), Fingrid (FI), Energinet (DK), 50Hertz (DE), PSE (PL) och Litgrid (LT).',
       },
     },
   ];
@@ -67,12 +232,31 @@ export function createInitialGameState(): GameState {
 
     frequencyHz: 50.0,
     frequencyDangerTicks: 0,
-    totalGenMW: 22274,
+    totalGenMW: 22042,
     totalDemandMW: 21050,
-    totalExportMW: 750,
+    netCrossBorderMW: -992,
+    uncompensatedImbalanceMW: 0,
+    netSystemImbalanceMW: 0,
     inertiaScore: 0.88,
+    culprit: {
+      active: false,
+      direction: 'stable',
+      culpritZone: null,
+      culpritDeltaMW: 0,
+      zoneDeltasMW: { SE1: 0, SE2: 0, SE3: 0, SE4: 0 },
+      explanation: {
+        en: 'All four bidding zones (SE1–SE4) balanced near 50.00 Hz.',
+        sv: 'Samtliga fyra elområden (SE1–SE4) är i god balans kring 50,00 Hz.',
+      },
+    },
 
-    hydroThrottleNorth: 48,
+    reserves: createInitialReserves(),
+    neighbors: createInitialNeighbors(),
+    nordicPicassoPool: false,
+    hvdcEpcActive: false,
+    tsoGoodwill: 74,
+
+    hydroThrottleNorth: 46,
     hydroThrottleSouth: 55,
     windCurtailmentPct: 0,
     karlshamnActive: false,
@@ -81,19 +265,19 @@ export function createInitialGameState(): GameState {
     kvartsprisShockActive: false,
     moratoriumTicks: 0,
 
-    hydroReservoirPct: 78,
+    hydroReservoirPct: 80,
     bottleneckMdr: 64.0,
     bottleneckRatePerTick: 0.25,
-    publicApproval: 76,
-    euFury: 18,
+    publicApproval: 78,
+    euFury: 16,
     oilBurnedLiters: 0,
-    bessAutoMW: 0,
 
     weatherId: 'normal_autumn',
     nonIntuitiveTicks: 0,
     reactors: createInitialReactors(),
     zones: createInitialZones(),
     corridors: createInitialCorridors(),
+    baselineZoneNetMW: { SE1: 1846, SE2: 4254, SE3: -2405, SE4: -3695 },
     applicants: [...INITIAL_APPLICANTS],
     projects: INITIAL_PROJECTS.map((p) => ({ ...p })),
     activeDilemma: null,
@@ -102,12 +286,40 @@ export function createInitialGameState(): GameState {
     freqHistory: Array(36).fill(50.0),
   };
 
-  return recomputeInstantGridMetrics(baseState);
+  const initialized = recomputeInstantGridMetrics(baseState);
+  // Calibrate exact Tick-0 baseline per zone so ΔMW starts cleanly at 0 across SE1..SE4
+  const exactBaseline: Record<ZoneId, number> = {
+    SE1:
+      initialized.zones.SE1.genHydroMW +
+      initialized.zones.SE1.genWindMW +
+      initialized.zones.SE1.externalNetMW -
+      initialized.zones.SE1.demandMW,
+    SE2:
+      initialized.zones.SE2.genHydroMW +
+      initialized.zones.SE2.genWindMW +
+      initialized.zones.SE2.externalNetMW -
+      initialized.zones.SE2.demandMW,
+    SE3:
+      initialized.zones.SE3.genHydroMW +
+      initialized.zones.SE3.genWindMW +
+      initialized.zones.SE3.genNuclearMW +
+      initialized.zones.SE3.externalNetMW -
+      initialized.zones.SE3.demandMW,
+    SE4:
+      initialized.zones.SE4.genHydroMW +
+      initialized.zones.SE4.genWindMW +
+      initialized.zones.SE4.genNuclearMW +
+      initialized.zones.SE4.genThermalMW +
+      initialized.zones.SE4.externalNetMW -
+      initialized.zones.SE4.demandMW,
+  };
+
+  return recomputeInstantGridMetrics({ ...initialized, baselineZoneNetMW: exactBaseline });
 }
 
 /**
- * Recomputes zonal generation, demand, corridor flows, and spot prices immediately
- * whenever the player moves a slider or flips a breaker (even while paused!).
+ * Recomputes all zonal generation, demand, neighbor TSO flows, corridor congestion,
+ * SVK 2026 reserve activations, and culprit elområde diagnostics immediately.
  */
 export function recomputeInstantGridMetrics(state: GameState): GameState {
   const weather = WEATHER_PROFILES[state.weatherId];
@@ -119,12 +331,79 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     state.projects.find((p) => p.id === 'nordsyd-paketet')?.status === 'completed';
   const offshoreWindBuilt =
     state.projects.find((p) => p.id === 'baltic-offshore-wind')?.status === 'completed';
+  const bessBuilt =
+    state.projects.find((p) => p.id === 'bess-svangmassa')?.status === 'completed';
 
-  const reservoirPenalty = state.hydroReservoirPct <= 2 ? 0.15 : state.hydroReservoirPct < 12 ? 0.65 : 1.0;
+  const reservoirPenalty =
+    state.hydroReservoirPct <= 2 ? 0.15 : state.hydroReservoirPct < 12 ? 0.65 : 1.0;
   const curtailMult = 1 - state.windCurtailmentPct / 100;
   const residentialTariffMult = state.kvartsprisShockActive ? 0.86 : 1.0;
 
-  // Nuclear MW in SE3
+  // 1. Update Neighboring TSO Cross-Border Flows
+  const neighbors = { ...state.neighbors };
+  const continentalCapMult = state.germanCableThrottle ? 0.25 : 1.0;
+
+  neighbors.NO_STATNETT = {
+    ...neighbors.NO_STATNETT,
+    marketFlowMW: weather.nordicBalanceBiasMW.NO,
+    emergencyEpcMW: 0,
+  };
+  neighbors.FI_FINGRID = {
+    ...neighbors.FI_FINGRID,
+    marketFlowMW: weather.nordicBalanceBiasMW.FI,
+    emergencyEpcMW: state.hvdcEpcActive ? 300 : 0, // Fenno-Skan HVDC EPC
+  };
+  neighbors.DK_ENERGINET = {
+    ...neighbors.DK_ENERGINET,
+    marketFlowMW: weather.nordicBalanceBiasMW.DK,
+    emergencyEpcMW: state.hvdcEpcActive ? 250 : 0, // Konti-Skan HVDC EPC
+  };
+  neighbors.DE_50HERTZ = {
+    ...neighbors.DE_50HERTZ,
+    marketFlowMW: -Math.round(600 * weather.continentalPullFactor * continentalCapMult),
+    emergencyEpcMW: state.hvdcEpcActive ? 250 : 0,
+  };
+  neighbors.PL_PSE = {
+    ...neighbors.PL_PSE,
+    marketFlowMW: -Math.round(600 * weather.continentalPullFactor * continentalCapMult),
+    emergencyEpcMW: state.hvdcEpcActive ? 200 : 0,
+  };
+  neighbors.LT_LITGRID = {
+    ...neighbors.LT_LITGRID,
+    marketFlowMW: -Math.round(700 * weather.continentalPullFactor * continentalCapMult),
+    emergencyEpcMW: state.hvdcEpcActive ? 200 : 0,
+  };
+
+  let netCrossBorderMW = 0;
+  const zonalExternalMW: Record<ZoneId, number> = { SE1: 0, SE2: 0, SE3: 0, SE4: 0 };
+
+  (Object.keys(neighbors) as NeighborTSOId[]).forEach((nId) => {
+    const n = neighbors[nId];
+    const net = clamp(
+      n.marketFlowMW + n.countertradeMW + n.emergencyEpcMW,
+      -n.maxCapacityMW,
+      n.maxCapacityMW
+    );
+    neighbors[nId] = { ...n, netFlowMW: Math.round(net) };
+    netCrossBorderMW += Math.round(net);
+
+    // Distribute physical border injections onto connected Swedish zones
+    if (nId === 'NO_STATNETT') {
+      zonalExternalMW.SE1 += Math.round(net * 0.2);
+      zonalExternalMW.SE2 += Math.round(net * 0.5);
+      zonalExternalMW.SE3 += Math.round(net * 0.3);
+    } else if (nId === 'FI_FINGRID') {
+      zonalExternalMW.SE1 += Math.round(net * 0.38); // Aurora Line + north AC
+      zonalExternalMW.SE3 += Math.round(net * 0.62); // Fenno-Skan 1 & 2
+    } else if (nId === 'DK_ENERGINET') {
+      zonalExternalMW.SE3 += Math.round(net * 0.32); // Konti-Skan
+      zonalExternalMW.SE4 += Math.round(net * 0.68); // Öresund
+    } else {
+      zonalExternalMW[n.primaryZone] += Math.round(net);
+    }
+  });
+
+  // 2. Nuclear MW in SE3
   let se3Nuclear = 0;
   let activeReactors = 0;
   (Object.keys(state.reactors) as Array<keyof typeof state.reactors>).forEach((rId) => {
@@ -135,6 +414,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     }
   });
 
+  // 3. Zonal Generation & Consumption
   const zones = { ...state.zones };
   const zoneOrder: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
 
@@ -142,14 +422,13 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     const z = { ...zones[zId] };
     const isNorth = zId === 'SE1' || zId === 'SE2';
     const hydroPct = (isNorth ? state.hydroThrottleNorth : state.hydroThrottleSouth) / 100;
-
-    const effectiveWindMax =
-      z.windMaxMW + (zId === 'SE4' && offshoreWindBuilt ? 1800 : 0);
+    const effectiveWindMax = z.windMaxMW + (zId === 'SE4' && offshoreWindBuilt ? 1800 : 0);
 
     z.genHydroMW = Math.round(z.hydroMaxMW * hydroPct * reservoirPenalty);
     z.genWindMW = Math.round(effectiveWindMax * weather.windFactor[zId] * curtailMult);
     z.genNuclearMW = zId === 'SE3' ? se3Nuclear : zId === 'SE4' && smrBuilt ? 300 : 0;
     z.genThermalMW = zId === 'SE4' && state.karlshamnActive ? 660 : 0;
+    z.externalNetMW = zonalExternalMW[zId];
 
     const rawBase = z.baseDemandMW * weather.demandMultiplier * residentialTariffMult;
     const totalBeforeBrownout = rawBase + z.addedIndustrialMW;
@@ -158,7 +437,29 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     zones[zId] = z;
   }
 
-  // Corridor limits
+  // 4. Reserves configuration (SVK 2026 + Nordic PICASSO pooling option + BESS)
+  const mfrrTotal =
+    state.reserves.mfrrByZone.SE1 +
+    state.reserves.mfrrByZone.SE2 +
+    state.reserves.mfrrByZone.SE3 +
+    state.reserves.mfrrByZone.SE4;
+
+  const afrrUpMax = state.nordicPicassoPool ? 240 : 97;
+  const afrrDownMax = state.nordicPicassoPool ? 290 : 124;
+  const clampedAfrr = state.reserves.afrrEnabled
+    ? clamp(state.reserves.afrrActiveMW, -afrrDownMax, afrrUpMax)
+    : 0;
+
+  const reserves: ReserveState = {
+    ...state.reserves,
+    afrrUpMaxMW: afrrUpMax,
+    afrrDownMaxMW: afrrDownMax,
+    afrrActiveMW: Math.round(clampedAfrr),
+    mfrrTotalActiveMW: Math.round(mfrrTotal),
+    bessMaxMW: bessBuilt ? 600 : 0,
+  };
+
+  // 5. Internal Swedish Trunk Corridors (Snitt 1, Snitt 2, Snitt 4)
   const flowBoost = state.flowBasedActive ? 1.15 : 1.0;
   const corridors = { ...state.corridors };
 
@@ -178,139 +479,185 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
       (corridors.SNITT4.baseLimitMW + (nordSydBuilt ? 900 : 0)) * flowBoost
     ),
   };
-  corridors.BALTIC = {
-    ...corridors.BALTIC,
-    currentLimitMW: state.germanCableThrottle ? 220 : corridors.BALTIC.baseLimitMW,
-  };
 
-  // Calculate North -> South physical cascades
-  const se1LocalGen = zones.SE1.genHydroMW + zones.SE1.genWindMW + zones.SE1.genNuclearMW + zones.SE1.genThermalMW;
-  const se1Surplus = se1LocalGen - zones.SE1.demandMW;
-  const flow1 = Math.max(-corridors.SNITT1.currentLimitMW, Math.min(corridors.SNITT1.currentLimitMW, se1Surplus));
+  const se1LocalGen = zones.SE1.genHydroMW + zones.SE1.genWindMW + reserves.mfrrByZone.SE1;
+  const se1Surplus = se1LocalGen + zones.SE1.externalNetMW - zones.SE1.demandMW;
+  const flow1 = clamp(se1Surplus, -corridors.SNITT1.currentLimitMW, corridors.SNITT1.currentLimitMW);
   corridors.SNITT1.flowMW = Math.round(flow1);
-  corridors.SNITT1.congested = Math.abs(flow1) >= corridors.SNITT1.currentLimitMW * 0.96;
+  corridors.SNITT1.congested = Math.abs(flow1) >= corridors.SNITT1.currentLimitMW * 0.95;
   corridors.SNITT1.nonIntuitiveGlitch = false;
 
-  const se2LocalGen = zones.SE2.genHydroMW + zones.SE2.genWindMW;
-  const se2Available = se2LocalGen + flow1 - zones.SE2.demandMW;
-  const flow2 = Math.max(-corridors.SNITT2.currentLimitMW, Math.min(corridors.SNITT2.currentLimitMW, se2Available));
+  const se2LocalGen = zones.SE2.genHydroMW + zones.SE2.genWindMW + reserves.mfrrByZone.SE2;
+  const se2Available = se2LocalGen + zones.SE2.externalNetMW + flow1 - zones.SE2.demandMW;
+  const flow2 = clamp(se2Available, -corridors.SNITT2.currentLimitMW, corridors.SNITT2.currentLimitMW);
   corridors.SNITT2.flowMW = Math.round(flow2);
-  corridors.SNITT2.congested = Math.abs(flow2) >= corridors.SNITT2.currentLimitMW * 0.95;
+  corridors.SNITT2.congested = Math.abs(flow2) >= corridors.SNITT2.currentLimitMW * 0.94;
   corridors.SNITT2.nonIntuitiveGlitch = false;
 
-  const se3LocalGen = zones.SE3.genHydroMW + zones.SE3.genWindMW + zones.SE3.genNuclearMW;
-  const se3NetAfterOwn = se3LocalGen + flow2 - zones.SE3.demandMW;
+  const se3LocalGen =
+    zones.SE3.genHydroMW + zones.SE3.genWindMW + zones.SE3.genNuclearMW + reserves.mfrrByZone.SE3;
+  const se3NetAfterOwn = se3LocalGen + zones.SE3.externalNetMW + flow2 - zones.SE3.demandMW;
 
-  // How much does SE4 + Baltic Cable want from SE3?
-  const se4LocalGen = zones.SE4.genHydroMW + zones.SE4.genWindMW + zones.SE4.genNuclearMW + zones.SE4.genThermalMW;
-  const balticExportMW = Math.min(corridors.BALTIC.currentLimitMW, weather.euPullMW);
-  corridors.BALTIC.flowMW = Math.round(balticExportMW);
-  corridors.BALTIC.congested = balticExportMW >= corridors.BALTIC.currentLimitMW * 0.95;
-
-  const se4NeedFromNorth = Math.max(0, zones.SE4.demandMW + balticExportMW - se4LocalGen);
+  const se4LocalGen =
+    zones.SE4.genHydroMW +
+    zones.SE4.genWindMW +
+    zones.SE4.genNuclearMW +
+    zones.SE4.genThermalMW +
+    reserves.mfrrByZone.SE4;
+  const se4NeedFromNorth = Math.max(0, zones.SE4.demandMW - zones.SE4.externalNetMW - se4LocalGen);
 
   let flow4: number;
   if (state.nonIntuitiveTicks > 0 && state.flowBasedActive) {
-    // Satirical Flow-Based "Non-intuitive flow": power flows BACKWARDS from starving SE4 to SE3!
-    flow4 = -480;
+    flow4 = -460;
     corridors.SNITT4.nonIntuitiveGlitch = true;
     corridors.SNITT4.congested = true;
   } else {
-    // SE3 passes power south toward SE4, up to SNITT4 capacity (even sharing tight reserve!)
-    const maxPushableFromSE3 = Math.max(
+    flow4 = clamp(
+      Math.max(se4NeedFromNorth, se3NetAfterOwn * 0.65),
       -1200,
-      Math.min(corridors.SNITT4.currentLimitMW, Math.max(se4NeedFromNorth, se3NetAfterOwn * 0.65))
+      corridors.SNITT4.currentLimitMW
     );
-    flow4 = maxPushableFromSE3;
     corridors.SNITT4.nonIntuitiveGlitch = false;
     corridors.SNITT4.congested = Math.abs(flow4) >= corridors.SNITT4.currentLimitMW * 0.94;
   }
   corridors.SNITT4.flowMW = Math.round(flow4);
 
-  // Net transfers & Zonal Spot Prices (öre/kWh)
   zones.SE1.netTransferMW = Math.round(-flow1);
   zones.SE2.netTransferMW = Math.round(flow1 - flow2);
   zones.SE3.netTransferMW = Math.round(flow2 - flow4);
-  zones.SE4.netTransferMW = Math.round(flow4 - balticExportMW);
+  zones.SE4.netTransferMW = Math.round(flow4);
 
-  // Realistic & punchy spot price calculation showing North-South decoupling!
+  // 6. Zonal Spot Prices (öre/kWh)
   const se1TrappedSurplus = se1Surplus - flow1;
   let p1 = 24 - Math.round(se1TrappedSurplus / 95) - (weather.id === 'atlantic_storm' ? 28 : 0);
-  p1 = Math.max(-24, Math.min(240, p1));
+  p1 = clamp(p1, -24, 240);
 
   const se2TrappedSurplus = se2Available - flow2;
-  let p2 = corridors.SNITT1.congested ? p1 + 12 : p1 + 3;
-  p2 -= Math.round(se2TrappedSurplus / 160);
-  p2 = Math.max(-20, Math.min(280, p2));
+  let p2 = (corridors.SNITT1.congested ? p1 + 12 : p1 + 3) - Math.round(se2TrappedSurplus / 160);
+  p2 = clamp(p2, -20, 280);
 
-  const se3Balance = se3LocalGen + flow2 - flow4 - zones.SE3.demandMW;
+  const se3Balance = se3LocalGen + zones.SE3.externalNetMW + flow2 - flow4 - zones.SE3.demandMW;
   let p3: number;
   if (!corridors.SNITT2.congested && se3Balance >= -150) {
-    // Coupled with SE2! Cheap northern hydro keeps Stockholm affordable
     p3 = p2 + 9;
   } else {
-    // Decoupled from North! Price jumps with deficit and European pull
-    const deficitFactor = Math.max(0, -se3Balance) * 0.16;
-    p3 = Math.round(78 + deficitFactor + weather.euPriceOre * 0.28);
+    const deficitFactor = Math.max(0, -se3Balance) * 0.14;
+    p3 = Math.round(76 + deficitFactor + weather.euPriceOre * 0.26);
   }
-  p3 = Math.max(-12, Math.min(1150, p3));
+  p3 = clamp(p3, -12, 1150);
 
-  const se4Balance = se4LocalGen + flow4 - balticExportMW - zones.SE4.demandMW;
+  const se4Balance = se4LocalGen + zones.SE4.externalNetMW + flow4 - zones.SE4.demandMW;
   let p4: number;
-  if (!corridors.SNITT4.congested && se4Balance >= -80 && state.germanCableThrottle) {
+  if (!corridors.SNITT4.congested && se4Balance >= -80 && (state.germanCableThrottle || state.hvdcEpcActive)) {
     p4 = p3 + 12;
   } else {
     const se4Deficit = Math.max(0, -se4Balance);
-    const euCoupling = state.germanCableThrottle ? 0.22 : 0.72;
+    const euCoupling = state.germanCableThrottle || state.hvdcEpcActive ? 0.24 : 0.70;
     p4 = Math.round(
-      Math.max(p3 + 14, p3 * 0.55 + weather.euPriceOre * euCoupling + se4Deficit * 0.24)
+      Math.max(p3 + 14, p3 * 0.55 + weather.euPriceOre * euCoupling + se4Deficit * 0.20)
     );
     if (corridors.SNITT4.nonIntuitiveGlitch) {
-      p4 += 190;
+      p4 += 180;
     }
   }
-  p4 = Math.max(-15, Math.min(1490, p4));
+  p4 = clamp(p4, -15, 1490);
 
   zones.SE1.spotPriceOre = p1;
   zones.SE2.spotPriceOre = p2;
   zones.SE3.spotPriceOre = p3;
   zones.SE4.spotPriceOre = p4;
 
-  zones.SE1.unmetDemandMW = Math.max(0, -Math.round(se1LocalGen + zones.SE1.netTransferMW - zones.SE1.demandMW));
-  zones.SE2.unmetDemandMW = Math.max(0, -Math.round(se2LocalGen + zones.SE2.netTransferMW - zones.SE2.demandMW));
+  zones.SE1.unmetDemandMW = Math.max(0, -Math.round(se1Surplus + zones.SE1.netTransferMW));
+  zones.SE2.unmetDemandMW = Math.max(0, -Math.round(se2Available - flow2));
   zones.SE3.unmetDemandMW = Math.max(0, -Math.round(se3Balance));
   zones.SE4.unmetDemandMW = Math.max(0, -Math.round(se4Balance));
 
+  // 7. National Totals (Sum of Swedish Production & Sum of Swedish Consumption)
   const totalGenMW =
-    se1LocalGen + se2LocalGen + se3LocalGen + se4LocalGen;
+    zones.SE1.genHydroMW +
+    zones.SE1.genWindMW +
+    zones.SE2.genHydroMW +
+    zones.SE2.genWindMW +
+    zones.SE3.genHydroMW +
+    zones.SE3.genWindMW +
+    zones.SE3.genNuclearMW +
+    zones.SE4.genHydroMW +
+    zones.SE4.genWindMW +
+    zones.SE4.genNuclearMW +
+    zones.SE4.genThermalMW;
+
   const totalDemandMW =
     zones.SE1.demandMW + zones.SE2.demandMW + zones.SE3.demandMW + zones.SE4.demandMW;
 
-  // Inertia score (Svängmassa): Nuclear + Hydro synchronous turbines keep grid stiff!
-  const hydroTotal = zones.SE1.genHydroMW + zones.SE2.genHydroMW + zones.SE3.genHydroMW + zones.SE4.genHydroMW;
-  const inertiaScore = Math.min(
-    1.0,
-    Math.max(0.25, (activeReactors * 0.19) + (hydroTotal / 18000) * 0.42)
+  const hydroTotal =
+    zones.SE1.genHydroMW + zones.SE2.genHydroMW + zones.SE3.genHydroMW + zones.SE4.genHydroMW;
+  const inertiaScore = Number(
+    clamp(activeReactors * 0.19 + (hydroTotal / 18000) * 0.42, 0.25, 1.0).toFixed(2)
   );
 
-  // Bottleneck revenue per tick: proportional to |Flow * (Price_to - Price_from)|!
+  // Uncompensated imbalance (before automatic FCR-N, FCR-D, aFRR, BESS)
+  const uncompensatedImbalanceMW = Math.round(
+    totalGenMW + netCrossBorderMW + reserves.mfrrTotalActiveMW - totalDemandMW
+  );
+
+  // Evaluate automatic FCR-N, FCR-D, BESS at current frequency
+  const cont = evaluateContainmentAtFreq(state.frequencyHz, reserves);
+  reserves.fcrNActiveMW = cont.fcrN;
+  reserves.fcrDUpActiveMW = cont.fcrDUp;
+  reserves.fcrDDownActiveMW = cont.fcrDDown;
+  reserves.bessActiveMW = cont.bess;
+  reserves.totalActiveMW =
+    cont.totalAutoContainment + reserves.afrrActiveMW + reserves.mfrrTotalActiveMW;
+
+  const netSystemImbalanceMW = Math.round(
+    totalGenMW + netCrossBorderMW + reserves.totalActiveMW - totalDemandMW
+  );
+
+  // 8. Zonal ΔMW contributions & Culprit Elområde
+  const zoneDeltasMW: Record<ZoneId, number> = {
+    SE1: Math.round(
+      se1LocalGen + zones.SE1.externalNetMW - zones.SE1.demandMW - state.baselineZoneNetMW.SE1
+    ),
+    SE2: Math.round(
+      se2LocalGen + zones.SE2.externalNetMW - zones.SE2.demandMW - state.baselineZoneNetMW.SE2
+    ),
+    SE3: Math.round(
+      se3LocalGen + zones.SE3.externalNetMW - zones.SE3.demandMW - state.baselineZoneNetMW.SE3
+    ),
+    SE4: Math.round(
+      se4LocalGen + zones.SE4.externalNetMW - zones.SE4.demandMW - state.baselineZoneNetMW.SE4
+    ),
+  };
+
+  // 9. Bottleneck revenue per tick
   const spread12 = Math.abs(corridors.SNITT1.flowMW) * Math.max(0, p2 - p1);
   const spread23 = Math.abs(corridors.SNITT2.flowMW) * Math.max(0, p3 - p2);
   const spread34 = Math.abs(corridors.SNITT4.flowMW) * Math.max(0, p4 - p3);
-  const spreadEU = Math.abs(corridors.BALTIC.flowMW) * Math.max(0, weather.euPriceOre - p4);
-  const rawCongestionRevenue = (spread12 + spread23 + spread34 + spreadEU) / 1_650_000;
-  const bottleneckRatePerTick = Number(Math.min(1.6, Math.max(0.03, rawCongestionRevenue)).toFixed(2));
+  const southernExportsMW = Math.max(
+    0,
+    -(neighbors.DE_50HERTZ.netFlowMW + neighbors.PL_PSE.netFlowMW + neighbors.LT_LITGRID.netFlowMW)
+  );
+  const spreadEU = southernExportsMW * Math.max(0, weather.euPriceOre - p4);
+  const rawCongestionRevenue = (spread12 + spread23 + spread34 + spreadEU) / 1_750_000;
+  const bottleneckRatePerTick = Number(clamp(rawCongestionRevenue, 0.03, 1.5).toFixed(2));
 
-  return {
+  const updated: GameState = {
     ...state,
+    neighbors,
+    reserves,
     zones,
     corridors,
     totalGenMW,
     totalDemandMW,
-    totalExportMW: Math.round(balticExportMW),
-    inertiaScore: Number(inertiaScore.toFixed(2)),
+    netCrossBorderMW,
+    uncompensatedImbalanceMW,
+    netSystemImbalanceMW,
+    inertiaScore,
     bottleneckRatePerTick,
   };
+
+  updated.culprit = buildCulpritDiagnosis(updated, zoneDeltasMW, uncompensatedImbalanceMW);
+  return updated;
 }
 
 export function appendNews(
@@ -327,18 +674,17 @@ export function appendNews(
     headline,
     severity,
   };
-  return [item, ...news].slice(0, 28);
+  return [item, ...news].slice(0, 30);
 }
 
 /**
- * Advances the grid simulation by 1 tick.
+ * Advances the simulation by 1 tick (at the calmer operator pace).
  */
 export function stepSimulation(prev: GameState): GameState {
   if (prev.outcome !== 'playing' && prev.outcome !== 'endless') {
     return prev;
   }
   if (prev.activeDilemma) {
-    // Pause tick clock while an urgent Sundbyberg telex decision is open
     return prev;
   }
 
@@ -354,22 +700,21 @@ export function stepSimulation(prev: GameState): GameState {
     news = appendNews(news, s.tick, 'KONTROLLRUMMET', nextChapter.title, 'warn');
   }
 
-  // Dynamic intra-chapter weather twists so the player actively adapts!
-  if (s.tick === 20) {
+  if (s.tick === 16) {
     s.weatherId = 'atlantic_storm';
     news = appendNews(
       news,
       s.tick,
       'SMHI KLASS 2-VARNING',
       {
-        en: 'STORM WARNING: Atlantic gale hits Sweden! Wind power surges toward 95% — curtail wind or cut hydro before frequency passes 50.50 Hz!',
-        sv: 'SMHI STORMVARNING: Orkanbyar trycker upp vindkraften till 95%! Dra ner vattenkraften eller spilla vind innan frekvensen spränger 50,50 Hz!',
+        en: 'STORM WARNING: Atlantic gale hits Sweden & Denmark! Watch which zone pushes frequency >50.10 Hz — FCR-D Down (-528 MW) & mFRR Down ready!',
+        sv: 'SMHI STORMVARNING: Orkanbyar trycker upp vindkraften! Se vilket elområde som driver upp frekvensen — FCR-D Ned (-528 MW) & mFRR Ned redo!',
       },
       'warn'
     );
-  } else if (s.tick === 36) {
+  } else if (s.tick === 30) {
     s.weatherId = 'normal_autumn';
-  } else if (s.tick === 116) {
+  } else if (s.tick === 94) {
     s.weatherId = 'christmas_peak';
     news = appendNews(
       news,
@@ -381,7 +726,7 @@ export function stepSimulation(prev: GameState): GameState {
       },
       'crisis'
     );
-  } else if (s.endlessMode && s.tick % 22 === 0) {
+  } else if (s.endlessMode && s.tick % 20 === 0) {
     const pool: WeatherId[] = [
       'normal_autumn',
       'atlantic_storm',
@@ -404,7 +749,7 @@ export function stepSimulation(prev: GameState): GameState {
     );
   }
 
-  // 2. Tick down reactor repairs, moratorium, and Flow-Based non-intuitive spasms
+  // 2. Reactor repairs, moratorium, Flow-Based spasms & Nordic PICASSO hiccups
   const reactors = { ...s.reactors };
   (Object.keys(reactors) as Array<keyof typeof reactors>).forEach((rId) => {
     const r = reactors[rId];
@@ -422,8 +767,8 @@ export function stepSimulation(prev: GameState): GameState {
           s.tick,
           'STRÅLSÄKERHETSMYNDIGHETEN',
           {
-            en: `${r.name} synchronized back onto the 400 kV grid (+${r.capacityMW} MW)!`,
-            sv: `${r.name} är återfaskopplad på stamnätet (+${r.capacityMW} MW)!`,
+            en: `${r.name} synchronized back onto SE3 (+${r.capacityMW} MW)! Remember to ramp down excess mFRR Up.`,
+            sv: `${r.name} är återfaskopplad i SE3 (+${r.capacityMW} MW)! Kom ihåg att reglera ner eventuell mFRR Upp.`,
           },
           'good'
         );
@@ -438,21 +783,21 @@ export function stepSimulation(prev: GameState): GameState {
 
   if (s.nonIntuitiveTicks > 0) {
     s.nonIntuitiveTicks -= 1;
-  } else if (s.flowBasedActive && s.tick > 10 && Math.random() < 0.045) {
-    s.nonIntuitiveTicks = 5;
+  } else if (s.flowBasedActive && s.tick > 10 && Math.random() < 0.038) {
+    s.nonIntuitiveTicks = 4;
     news = appendNews(
       news,
       s.tick,
       'NORDIC RCC ALGORITM',
       {
-        en: 'NON-INTUITIVE FLOW! The Flow-Based matrix decided to pump 480 MW NORTHWARD out of expensive SE4 "to relieve a transformer in Belgium".',
-        sv: 'ICKE-INTUITIVT FLÖDE! Den flödesbaserade algoritmen skickar just nu 480 MW FRÅN dyra SE4 norrut "för att avlasta en transformator i Belgien".',
+        en: 'NON-INTUITIVE FLOW! Flow-Based sent 460 MW NORTHWARD out of expensive SE4 "to relieve a transformer in Belgium".',
+        sv: 'ICKE-INTUITIVT FLÖDE! Den flödesbaserade algoritmen skickar 460 MW FRÅN dyra SE4 norrut "för att avlasta en transformator i Belgien".',
       },
       'warn'
     );
   }
 
-  // 3. Advance Grid Projects under construction
+  // 3. Advance Grid Projects
   const radarProtected =
     s.projects.find((p) => p.id === 'radar-bribe-package')?.status === 'completed';
 
@@ -463,15 +808,14 @@ export function stepSimulation(prev: GameState): GameState {
       return { ...proj, progressTicks: nextProgress };
     }
 
-    // Completed! Check ironic twists
     if (proj.id === 'baltic-offshore-wind' && !radarProtected && Math.random() < 0.55) {
       news = appendNews(
         news,
         s.tick,
         'FÖRSVARSMAKTEN / REGERINGEN',
         {
-          en: 'PERMIT REJECTED! Armed Forces vetoed your Baltic Offshore Wind Park on opening day — degrades submarine radar warning time by 0.4 seconds! (Buy Radar Co-Existence Package to unlock!)',
-          sv: 'AVSLAG FRÅN REGERINGEN! Försvarsmakten stoppar din havsvindpark i sista sekund p.g.a. ubåtsradarn! (Bygg Marinens Radar-kompensation för att häva stoppet!)',
+          en: 'PERMIT REJECTED! Armed Forces vetoed Baltic Offshore Wind on opening day — submarine radar interference! (Build Radar Package to un-veto!)',
+          sv: 'AVSLAG FRÅN REGERINGEN! Försvarsmakten stoppar havsvindparken p.g.a. ubåtsradarn! (Bygg Marinens Radar-kompensation för att häva!)',
         },
         'crisis'
       );
@@ -486,9 +830,6 @@ export function stepSimulation(prev: GameState): GameState {
       };
     }
 
-    if (proj.id === 'bess-svangmassa') {
-      s.bessAutoMW += 800;
-    }
     if (proj.id === 'smr-press-conference') {
       s.publicApproval = Math.min(100, s.publicApproval + 18);
     }
@@ -506,7 +847,6 @@ export function stepSimulation(prev: GameState): GameState {
     return { ...proj, progressTicks: proj.durationTicks, status: 'completed' };
   });
 
-  // If radar package just completed, automatically un-veto Baltic offshore wind if it was vetoed!
   const radarNowDone =
     s.projects.find((p) => p.id === 'radar-bribe-package')?.status === 'completed';
   if (radarNowDone) {
@@ -528,88 +868,139 @@ export function stepSimulation(prev: GameState): GameState {
     });
   }
 
-  // 4. Recompute electrical flows & zonal spot prices
+  // 4. First recompute electrical balance
   s = recomputeInstantGridMetrics({ ...s, news });
 
-  // 5. Frequency physics (50.00 Hz) with BESS damping & synchronous inertia
-  const rawImbalanceMW = s.totalGenMW - (s.totalDemandMW + s.totalExportMW);
-  let effectiveImbalanceMW = rawImbalanceMW;
-  if (s.bessAutoMW > 0) {
-    if (Math.abs(rawImbalanceMW) <= s.bessAutoMW) {
-      effectiveImbalanceMW = 0;
-    } else {
-      effectiveImbalanceMW =
-        rawImbalanceMW > 0 ? rawImbalanceMW - s.bessAutoMW : rawImbalanceMW + s.bessAutoMW;
-    }
+  // 5. Automatic aFRR (PICASSO) integral controller step
+  let nextAfrrMW = 0;
+  if (s.reserves.afrrEnabled) {
+    // Integrates uncompensated imbalance + frequency error to relieve FCR-N!
+    const desiredAfrr = clamp(
+      -s.uncompensatedImbalanceMW * 0.65,
+      -s.reserves.afrrDownMaxMW,
+      s.reserves.afrrUpMaxMW
+    );
+    const maxStep = s.nordicPicassoPool ? 55 : 32;
+    const step = clamp(desiredAfrr - s.reserves.afrrActiveMW, -maxStep, maxStep);
+    nextAfrrMW = Math.round(
+      clamp(s.reserves.afrrActiveMW + step, -s.reserves.afrrDownMaxMW, s.reserves.afrrUpMaxMW)
+    );
   }
+  s.reserves = { ...s.reserves, afrrActiveMW: nextAfrrMW };
 
-  // Primary frequency governor droop settles steady-state offset proportionally to imbalance
-  const gridStiffnessMWPerHz = 4200 + s.inertiaScore * 3800; // ~5,150 to 8,000 MW/Hz
-  const targetFreq = 50.0 + effectiveImbalanceMW / gridStiffnessMWPerHz;
-  const responseRate = 0.48 - s.inertiaScore * 0.2; // Low inertia = faster frequency swings!
-  const jitter = (Math.random() - 0.5) * 0.012;
+  // 6. Solve physical equilibrium frequency with FCR-N (±226 MW), FCR-D (+547/-528 MW), BESS, and synchronous inertia
+  const imbalanceAfterFRR = s.uncompensatedImbalanceMW + nextAfrrMW;
+  const targetFreq = solveEquilibriumFrequency(imbalanceAfterFRR, s.reserves, s.inertiaScore);
+  const responseRate = 0.56 - s.inertiaScore * 0.18;
+  const jitter = (Math.random() - 0.5) * 0.008;
   const nextFreq = Number(
-    Math.max(48.8, Math.min(51.2, s.frequencyHz + (targetFreq - s.frequencyHz) * responseRate + jitter)).toFixed(3)
+    clamp(s.frequencyHz + (targetFreq - s.frequencyHz) * responseRate + jitter, 48.75, 51.25).toFixed(3)
   );
   s.frequencyHz = nextFreq;
   s.freqHistory = [...s.freqHistory.slice(1), nextFreq];
 
-  // 6. Resource & Macro updates
-  // Hydro reservoir drain (North + South hydro usage vs slow snowmelt/inflow)
+  // Re-evaluate containment MW & culprit at the new frequency
+  s = recomputeInstantGridMetrics(s);
+
+  // 7. Resource, Cost & TSO Goodwill updates (tuned for calmer pacing)
   const hydroGenTotal =
     s.zones.SE1.genHydroMW + s.zones.SE2.genHydroMW + s.zones.SE3.genHydroMW + s.zones.SE4.genHydroMW;
-  const hydroDrain = (hydroGenTotal / 15400) * 0.34 - 0.09; // ~0.12% to 0.25% per tick at heavy load
-  s.hydroReservoirPct = Number(Math.max(0, Math.min(100, s.hydroReservoirPct - hydroDrain)).toFixed(1));
+  const hydroDrain = (hydroGenTotal / 15400) * 0.28 - 0.08;
+  s.hydroReservoirPct = Number(clamp(s.hydroReservoirPct - hydroDrain, 0, 100).toFixed(1));
 
-  // Bottleneck revenues MINUS operating costs (Karlshamn oil + FCR ancillary balancing)
   let cashDelta = s.bottleneckRatePerTick;
   if (s.karlshamnActive) {
-    cashDelta -= 0.22; // Heavy bunker oil & emissions allowances aren't cheap!
+    cashDelta -= 0.18;
     s.oilBurnedLiters += 70_000;
   }
-  if (Math.abs(s.frequencyHz - 50.0) > 0.16) {
-    cashDelta -= 0.18; // Expensive emergency FCR-D ancillary reserves!
+
+  // Ancillary activation costs: mFRR EAM energy payments + FCR-D disturbance wear + Mothandel settlements
+  const absMfrr = Math.abs(s.reserves.mfrrTotalActiveMW);
+  if (absMfrr > 0) {
+    cashDelta -= (absMfrr / 1000) * 0.11;
   }
+  if (s.reserves.fcrDUpActiveMW > 100 || Math.abs(s.reserves.fcrDDownActiveMW) > 100) {
+    cashDelta -= 0.09;
+  }
+
+  const totalCountertradeAbs = Object.values(s.neighbors).reduce(
+    (acc, n) => acc + Math.abs(n.countertradeMW),
+    0
+  );
+  if (totalCountertradeAbs > 0) {
+    cashDelta -= (totalCountertradeAbs / 600) * 0.08;
+  }
+  if (s.hvdcEpcActive) {
+    cashDelta -= 0.22; // Emergency HVDC Nödeffekt is pricey!
+  }
+
   s.bottleneckMdr = Number(Math.max(0, s.bottleneckMdr + cashDelta).toFixed(2));
 
-  // Public Approval (Folkets Tålamod)
+  // Neighboring TSO Goodwill
+  let goodwillDelta = 0.15; // Slowly recovers during normal cooperative operation
+  if (s.hvdcEpcActive) {
+    goodwillDelta -= 1.4; // Neighbors tolerate EPC Nödeffekt only briefly in true crises!
+    if (s.tsoGoodwill <= 10) {
+      // Neighbors revoke EPC if goodwill runs out!
+      s.hvdcEpcActive = false;
+      news = appendNews(
+        news,
+        s.tick,
+        'ENTSO-E / GRANN-TSO',
+        {
+          en: 'NEIGHBOR TSOs END EMERGENCY EPC: "Fix your own imbalances in Sundbyberg — our grids are strained too!"',
+          sv: 'GRANN-TSO:ERNA AVBRYTER NÖDEFFEKTEN: "Städa upp era egna obalanser i Sundbyberg — våra nät går på knäna!"',
+        },
+        'warn'
+      );
+    }
+  }
+  if (totalCountertradeAbs > 900) {
+    goodwillDelta -= 0.35;
+  }
+  if (s.nordicPicassoPool) {
+    goodwillDelta += 0.12;
+  }
+  s.tsoGoodwill = Number(clamp(s.tsoGoodwill + goodwillDelta, 0, 100).toFixed(1));
+
+  // Public Approval
   let approvalDelta = 0;
   const se4Price = s.zones.SE4.spotPriceOre;
   const se3Price = s.zones.SE3.spotPriceOre;
 
   if (se4Price > 550 || se3Price > 420) {
-    approvalDelta -= 1.05;
+    approvalDelta -= 0.85;
   } else if (se4Price > 300 || se3Price > 220) {
-    approvalDelta -= 0.45;
-  } else if (se4Price < 130 && se3Price < 95) {
-    approvalDelta += 0.32;
+    approvalDelta -= 0.35;
+  } else if (se4Price < 135 && se3Price < 98) {
+    approvalDelta += 0.28;
   }
-
   if (s.kvartsprisShockActive) {
-    approvalDelta -= 0.38;
+    approvalDelta -= 0.3;
   }
-
   const activeBrownouts = (['SE1', 'SE2', 'SE3', 'SE4'] as ZoneId[]).filter(
     (z) => s.zones[z].brownout
   ).length;
   if (activeBrownouts > 0) {
-    approvalDelta -= activeBrownouts * 1.45;
+    approvalDelta -= activeBrownouts * 1.25;
   }
+  s.publicApproval = Number(clamp(s.publicApproval + approvalDelta, 0, 100).toFixed(1));
 
-  s.publicApproval = Number(Math.max(0, Math.min(100, s.publicApproval + approvalDelta)).toFixed(1));
-
-  // EU / ACER Fury
-  let euDelta = -0.18; // decays slowly when compliant
+  // EU / ACER Fury (Note: Using legal TSO Mothandel or EPC does NOT anger ACER, unlike unilateral cable throttling!)
+  let euDelta = -0.18;
   if (s.germanCableThrottle) {
-    euDelta = 1.15; // Brussels HATES fake technical maintenance on export cables!
+    euDelta = 1.05;
   }
   if (!s.flowBasedActive) {
-    euDelta += 0.35; // ACER wants Flow-Based kept online
+    euDelta += 0.28;
   }
-  s.euFury = Number(Math.max(0, Math.min(100, s.euFury + euDelta)).toFixed(1));
+  if (s.nordicPicassoPool) {
+    euDelta -= 0.15; // Brussels LOVES PICASSO & MARI!
+  }
+  s.euFury = Number(clamp(s.euFury + euDelta, 0, 100).toFixed(1));
 
-  // 7. Satirical Reactive Tabloid Headlines (when extreme prices/oil happen)
-  if (s.tick % 17 === 0) {
+  // 8. Satirical Reactive Tabloid Headlines
+  if (s.tick % 15 === 0) {
     if (s.karlshamnActive) {
       news = appendNews(
         news,
@@ -632,40 +1023,29 @@ export function stepSimulation(prev: GameState): GameState {
         },
         'crisis'
       );
-    } else if (s.zones.SE1.spotPriceOre < 0) {
-      news = appendNews(
-        news,
-        s.tick,
-        'NORRLÄNDSKA SOCIALDEMOKRATEN',
-        {
-          en: `MINUS PRICES IN SE1 (${s.zones.SE1.spotPriceOre} öre): Kiruna man paid 42 SEK to leave two saunas and a waffle iron running!`,
-          sv: `MINUSPRIS I SE1 (${s.zones.SE1.spotPriceOre} öre): Kirunabo fick 42 kr betalt för att köra dubbla bastuaggregat och våffeljärn!`,
-        },
-        'info'
-      );
     }
   }
 
-  // 8. Scripted Crisis Dilemmas (Sundbyberg Telex)
+  // 9. Scripted Crisis Dilemmas
   const valveUpgraded =
     s.projects.find((p) => p.id === 'oskarshamn-valve-upgrade')?.status === 'completed';
 
-  if (s.tick === 62 && !s.triggeredEvents.includes('datacenter_stampede_dec')) {
+  if (s.tick === 48 && !s.triggeredEvents.includes('datacenter_stampede_dec')) {
     s.activeDilemma = SCRIPTED_DILEMMAS.datacenter_stampede_dec;
     s.triggeredEvents = [...s.triggeredEvents, 'datacenter_stampede_dec'];
-  } else if (s.tick === 88 && !valveUpgraded && !s.triggeredEvents.includes('ringhals_jellyfish')) {
-    s.activeDilemma = SCRIPTED_DILEMMAS.ringhals_jellyfish;
-    s.triggeredEvents = [...s.triggeredEvents, 'ringhals_jellyfish'];
-  } else if (s.tick === 152 && !valveUpgraded && !s.triggeredEvents.includes('oskarshamn_valve_january')) {
+  } else if (s.tick === 72 && !s.triggeredEvents.includes('fingrid_solidarity_call')) {
+    s.activeDilemma = SCRIPTED_DILEMMAS.fingrid_solidarity_call;
+    s.triggeredEvents = [...s.triggeredEvents, 'fingrid_solidarity_call'];
+  } else if (s.tick === 128 && !valveUpgraded && !s.triggeredEvents.includes('oskarshamn_valve_january')) {
     s.activeDilemma = SCRIPTED_DILEMMAS.oskarshamn_valve_january;
     s.triggeredEvents = [...s.triggeredEvents, 'oskarshamn_valve_january'];
-  } else if (s.tick === 204 && !s.triggeredEvents.includes('eu_bottleneck_raid')) {
+  } else if (s.tick === 172 && !s.triggeredEvents.includes('eu_bottleneck_raid')) {
     s.activeDilemma = SCRIPTED_DILEMMAS.eu_bottleneck_raid;
     s.triggeredEvents = [...s.triggeredEvents, 'eu_bottleneck_raid'];
   }
 
-  // 9. Win / Loss Checks
-  if (s.frequencyHz < 49.50 || s.frequencyHz > 50.50) {
+  // 10. Win / Loss Checks
+  if (s.frequencyHz < 49.5 || s.frequencyHz > 50.5) {
     s.frequencyDangerTicks += 1;
     if (s.frequencyDangerTicks === 2) {
       news = appendNews(
@@ -673,14 +1053,14 @@ export function stepSimulation(prev: GameState): GameState {
         s.tick,
         'SYSTEMSKYDDSLARM',
         {
-          en: `CRITICAL FREQUENCY (${s.frequencyHz.toFixed(2)} Hz)! Adjust generation or shed load BEFORE RELAYS TRIP!`,
-          sv: `KRITISK FREKVENS (${s.frequencyHz.toFixed(2)} Hz)! Justera produktionen eller koppla bort last INNAN STAMNÄTET SLÄCKS!`,
+          en: `CRITICAL FREQUENCY (${s.frequencyHz.toFixed(2)} Hz)! Check culprit zone (${s.culprit.culpritZone ?? 'SE3'}) — activate mFRR or HVDC Nödeffekt!`,
+          sv: `KRITISK FREKVENS (${s.frequencyHz.toFixed(2)} Hz)! Kolla orsakande elområde (${s.culprit.culpritZone ?? 'SE3'}) — ropa av mFRR eller HVDC Nödeffekt!`,
         },
         'crisis'
       );
     }
     if (s.frequencyDangerTicks >= 8) {
-      s.outcome = s.frequencyHz < 49.50 ? 'lost_blackout_low' : 'lost_blackout_high';
+      s.outcome = s.frequencyHz < 49.5 ? 'lost_blackout_low' : 'lost_blackout_high';
     }
   } else {
     s.frequencyDangerTicks = Math.max(0, s.frequencyDangerTicks - 1);
@@ -691,7 +1071,7 @@ export function stepSimulation(prev: GameState): GameState {
       s.outcome = 'lost_fired_public';
     } else if (s.euFury >= 100) {
       s.outcome = 'lost_fired_eu';
-    } else if (!s.endlessMode && s.tick >= 245) {
+    } else if (!s.endlessMode && s.tick >= 205) {
       s.outcome = 'won_campaign';
     }
   }

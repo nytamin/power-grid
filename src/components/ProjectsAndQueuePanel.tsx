@@ -1,23 +1,40 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeftRight,
   BookOpen,
   Building2,
   CheckCircle2,
   Clock,
+  Globe2,
   HardHat,
+  Network,
   PauseOctagon,
   ShieldX,
   ThumbsDown,
   ThumbsUp,
+  Zap,
 } from 'lucide-react';
-import { ConnectionApplicant, GridProject, Language } from '../types';
+import {
+  ConnectionApplicant,
+  GridProject,
+  Language,
+  NeighborTSOId,
+  NeighborTSOState,
+} from '../types';
 
 interface ProjectsAndQueuePanelProps {
+  neighbors: Record<NeighborTSOId, NeighborTSOState>;
+  nordicPicassoPool: boolean;
+  hvdcEpcActive: boolean;
+  tsoGoodwill: number;
   projects: GridProject[];
   applicants: ConnectionApplicant[];
   bottleneckMdr: number;
   moratoriumTicks: number;
   lang: Language;
+  onTogglePicassoPool: () => void;
+  onToggleHvdcEpc: () => void;
+  onSetCountertrade: (id: NeighborTSOId, mw: number) => void;
   onStartProject: (id: string) => void;
   onAcceptApplicant: (id: string) => void;
   onRejectApplicant: (id: string) => void;
@@ -25,48 +42,76 @@ interface ProjectsAndQueuePanelProps {
 }
 
 export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
+  neighbors,
+  nordicPicassoPool,
+  hvdcEpcActive,
+  tsoGoodwill,
   projects,
   applicants,
   bottleneckMdr,
   moratoriumTicks,
   lang,
+  onTogglePicassoPool,
+  onToggleHvdcEpc,
+  onSetCountertrade,
   onStartProject,
   onAcceptApplicant,
   onRejectApplicant,
   onTriggerMoratorium,
 }) => {
-  const [tab, setTab] = useState<'projects' | 'queue' | 'manual'>('projects');
+  const [tab, setTab] = useState<'tso' | 'projects' | 'queue' | 'manual'>('tso');
+  const neighborOrder: NeighborTSOId[] = [
+    'NO_STATNETT',
+    'FI_FINGRID',
+    'DK_ENERGINET',
+    'DE_50HERTZ',
+    'PL_PSE',
+    'LT_LITGRID',
+  ];
 
   return (
     <div className="scada-panel rounded-xl p-3.5 flex flex-col h-full">
-      {/* Tabs */}
-      <div className="grid grid-cols-3 gap-1 bg-slate-950/90 p-1 rounded-lg border border-slate-800 mb-3">
+      {/* 4 Tabs: Neighbor TSOs | Grid Upgrades | Queue | Guide */}
+      <div className="grid grid-cols-4 gap-1 bg-slate-950/90 p-1 rounded-lg border border-slate-800 mb-3">
+        <button
+          type="button"
+          onClick={() => setTab('tso')}
+          className={`py-1.5 px-1 rounded text-[10.5px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+            tab === 'tso'
+              ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/60'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Globe2 className="w-3.5 h-3.5" />
+          {lang === 'sv' ? 'Grann-TSO' : 'TSO Coop'}
+        </button>
+
         <button
           type="button"
           onClick={() => setTab('projects')}
-          className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition ${
+          className={`py-1.5 px-1 rounded text-[10.5px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
             tab === 'projects'
               ? 'bg-sky-500/20 text-sky-200 border border-sky-500/50'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <HardHat className="w-3.5 h-3.5" />
-          {lang === 'sv' ? 'Nätplan' : 'Grid Upgrades'}
+          {lang === 'sv' ? 'Nätplan' : 'Upgrades'}
         </button>
 
         <button
           type="button"
           onClick={() => setTab('queue')}
-          className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition relative ${
+          className={`py-1.5 px-1 rounded text-[10.5px] font-bold flex items-center justify-center gap-1 transition relative cursor-pointer ${
             tab === 'queue'
               ? 'bg-amber-500/20 text-amber-200 border border-amber-500/50'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Building2 className="w-3.5 h-3.5" />
-          {lang === 'sv' ? 'Anslutningskö' : 'Queue'}
+          {lang === 'sv' ? 'Kö' : 'Queue'}
           {applicants.length > 0 && (
-            <span className="ml-0.5 px-1.5 py-0.1 text-[10px] font-mono rounded-full bg-amber-500 text-slate-950 font-bold">
+            <span className="px-1 text-[9.5px] font-mono rounded-full bg-amber-500 text-slate-950 font-bold">
               {applicants.length}
             </span>
           )}
@@ -75,7 +120,7 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
         <button
           type="button"
           onClick={() => setTab('manual')}
-          className={`py-1.5 px-2 rounded text-[11px] font-bold flex items-center justify-center gap-1 transition ${
+          className={`py-1.5 px-1 rounded text-[10.5px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
             tab === 'manual'
               ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/50'
               : 'text-slate-400 hover:text-slate-200'
@@ -86,9 +131,156 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
         </button>
       </div>
 
-      {/* TAB 1: GRID INVESTMENTS */}
+      {/* TAB 1: EXTERNAL COOPERATING TSOs (Statnett, Fingrid, Energinet, 50Hertz, PSE, Litgrid) */}
+      {tab === 'tso' && (
+        <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[640px]">
+          {/* TSO Goodwill / Solidarity Bar */}
+          <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5">
+            <div className="flex justify-between text-[11px] font-semibold">
+              <span className="text-indigo-300">
+                {lang === 'sv' ? 'Grann-TSO Goodwill & Solidaritet' : 'Neighbor TSO Goodwill & Trust'}
+              </span>
+              <span className="font-mono text-white">{tsoGoodwill.toFixed(0)}%</span>
+            </div>
+            <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+              <div
+                className={`h-full transition-all ${
+                  tsoGoodwill < 25 ? 'bg-rose-500' : 'bg-indigo-400'
+                }`}
+                style={{ width: `${tsoGoodwill}%` }}
+              />
+            </div>
+          </div>
+
+          {/* 1. Joint Nordic NBM / PICASSO & MARI Reserve Pooling */}
+          <button
+            type="button"
+            onClick={onTogglePicassoPool}
+            className={`w-full text-left p-2.5 rounded-lg border text-xs transition cursor-pointer ${
+              nordicPicassoPool
+                ? 'bg-indigo-950/50 border-indigo-400 text-indigo-100'
+                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold flex items-center gap-1.5">
+                <Network className="w-3.5 h-3.5 text-indigo-400" />
+                {lang === 'sv' ? 'Nordisk NBM / PICASSO-Samkörning' : 'Nordic NBM / PICASSO Reserve Pool'}
+              </span>
+              <span className="font-mono text-[10.5px] font-bold">
+                {nordicPicassoPool ? 'POOLAD' : ' ENSKILD'}
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-400 mt-1">
+              {lang === 'sv'
+                ? 'Delar aFRR/imbalance netting med Statnett, Fingrid & Energinet (höjer aFRR till +240/-290 MW & blidkar EU!).'
+                : 'Pools aFRR & imbalance netting across Nordic TSOs (boosts auto aFRR to +240/-290 MW & lowers EU Fury).'}
+            </div>
+          </button>
+
+          {/* 2. Coordinated HVDC Nödeffekt (Emergency Power Control — EPC) */}
+          <button
+            type="button"
+            disabled={!hvdcEpcActive && tsoGoodwill <= 12}
+            onClick={onToggleHvdcEpc}
+            className={`w-full text-left p-2.5 rounded-lg border text-xs transition cursor-pointer disabled:opacity-40 ${
+              hvdcEpcActive
+                ? 'bg-rose-950/60 border-rose-400 text-rose-100 shadow-[0_0_15px_rgba(244,63,94,0.2)]'
+                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-rose-500/50'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-rose-400" />
+                {lang === 'sv' ? 'HVDC Nödeffekt (EPC · +1 200 MW)' : 'HVDC Emergency Power (EPC · +1,200 MW)'}
+              </span>
+              <span className="font-mono text-[10.5px] font-bold">
+                {hvdcEpcActive ? 'AKTIV' : 'REDO'}
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-400 mt-1">
+              {lang === 'sv'
+                ? 'Lagligt TSO-nödbistånd på Fenno-Skan, Konti-Skan, SwePol, NordBalt & Baltic Cable! Räddar SE3/SE4 utan EU-böter, men tär på TSO-Goodwill.'
+                : 'Legal TSO emergency support across all 5 HVDC cables (+1,200 MW into SE3/SE4) without ACER fines! Drains TSO Goodwill while active.'}
+            </div>
+          </button>
+
+          {/* 3. Individual Neighbor TSO Cards & Mothandel (Countertrading) */}
+          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 pt-1 flex items-center gap-1">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-sky-400" />
+            {lang === 'sv' ? 'Bilateral Mothandel per Grann-TSO' : 'Bilateral Countertrading (Mothandel)'}
+          </div>
+
+          {neighborOrder.map((nId) => {
+            const n = neighbors[nId];
+            return (
+              <div
+                key={nId}
+                className="rounded-lg border border-slate-800 bg-slate-900/75 p-2.5 text-xs space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-white flex items-center gap-1.5">
+                    <span>{n.flag}</span>
+                    <span>{n.tsoName}</span>
+                    <span className="text-[10px] font-mono text-slate-400">({n.primaryZone})</span>
+                  </div>
+                  <span
+                    className={`font-mono text-xs font-bold ${
+                      n.netFlowMW >= 0 ? 'text-emerald-300' : 'text-amber-300'
+                    }`}
+                  >
+                    {n.netFlowMW >= 0 ? `+${n.netFlowMW}` : n.netFlowMW} MW
+                  </span>
+                </div>
+
+                <div className="text-[10px] text-sky-300/90 font-mono">{n.interconnectorName[lang]}</div>
+                <p className="text-[10px] text-slate-400 leading-snug">{n.statusNote[lang]}</p>
+
+                {/* Mothandel 3-way selector: Dump Surplus (-350) | Market (0) | Import Help (+350) */}
+                <div className="grid grid-cols-3 gap-1 pt-0.5 font-mono text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => onSetCountertrade(nId, -350)}
+                    className={`py-1 rounded border transition cursor-pointer ${
+                      n.countertradeMW < 0
+                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100 font-bold'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {lang === 'sv' ? 'Avlasta -350' : 'Export -350'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetCountertrade(nId, 0)}
+                    className={`py-1 rounded border transition cursor-pointer ${
+                      n.countertradeMW === 0
+                        ? 'bg-slate-800 border-slate-600 text-white font-bold'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {lang === 'sv' ? 'Marknad' : 'Market'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSetCountertrade(nId, 350)}
+                    className={`py-1 rounded border transition cursor-pointer ${
+                      n.countertradeMW > 0
+                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100 font-bold'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {lang === 'sv' ? 'Mothandel +350' : 'Support +350'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* TAB 2: GRID INVESTMENTS */}
       {tab === 'projects' && (
-        <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
+        <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[640px]">
           <div className="text-[11px] text-slate-400">
             {lang === 'sv'
               ? 'Investera dina flaskhalsmiljarder i stamnät, batterier och kraftverk:'
@@ -169,33 +361,32 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
         </div>
       )}
 
-      {/* TAB 2: CONNECTION QUEUE & DEC 2026 MORATORIUM */}
+      {/* TAB 3: CONNECTION QUEUE */}
       {tab === 'queue' && (
-        <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
-          {/* 7-Month Anslutningsstopp Button */}
+        <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[640px]">
           <div className="bg-slate-900/90 border border-amber-500/40 rounded-lg p-2.5 flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                 <PauseOctagon className="w-4 h-4" />
-                {lang === 'sv' ? 'Tillfälligt Anslutningsstopp (Dec 2026)' : '7-Month Connection Moratorium'}
+                {lang === 'sv' ? 'Anslutningsstopp (Dec 2026)' : '7-Month Connection Moratorium'}
               </div>
               <div className="text-[10px] text-slate-400">
                 {moratoriumTicks > 0
                   ? lang === 'sv'
-                    ? `Aktiv andningspaus (${moratoriumTicks} tick kvar) — inga tjatiga ansökningar!`
-                    : `Moratorium active (${moratoriumTicks} ticks left) — queue frozen!`
+                    ? `Aktiv andningspaus (${moratoriumTicks} tick kvar)`
+                    : `Moratorium active (${moratoriumTicks} ticks left)`
                   : lang === 'sv'
-                    ? 'Pausa alla nya effektmonster i 35 tick (+4% Folkets Tålamod)'
-                    : 'Freeze connection queue for 35 ticks (+4% Public Approval)'}
+                    ? 'Pausa alla nya effektmonster i 35 tick (+4% Tålamod)'
+                    : 'Freeze connection queue for 35 ticks (+4% Approval)'}
               </div>
             </div>
             <button
               type="button"
               disabled={moratoriumTicks > 0}
               onClick={onTriggerMoratorium}
-              className="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-400 text-amber-200 hover:bg-amber-500/30 disabled:opacity-40 text-[11px] font-bold shrink-0"
+              className="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-400 text-amber-200 hover:bg-amber-500/30 disabled:opacity-40 text-[11px] font-bold shrink-0 cursor-pointer"
             >
-              {moratoriumTicks > 0 ? `${moratoriumTicks}t` : lang === 'sv' ? 'Pausa kö' : 'Freeze'}
+              {moratoriumTicks > 0 ? `${moratoriumTicks}t` : lang === 'sv' ? 'Pausa' : 'Freeze'}
             </button>
           </div>
 
@@ -231,15 +422,15 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
                     type="button"
                     disabled={moratoriumTicks > 0}
                     onClick={() => onAcceptApplicant(app.id)}
-                    className="flex-1 py-1 px-2 rounded bg-emerald-600/25 border border-emerald-500/60 hover:bg-emerald-600/40 disabled:opacity-35 text-emerald-200 font-semibold text-[11px] flex items-center justify-center gap-1"
+                    className="flex-1 py-1 px-2 rounded bg-emerald-600/25 border border-emerald-500/60 hover:bg-emerald-600/40 disabled:opacity-35 text-emerald-200 font-semibold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <ThumbsUp className="w-3 h-3" />
-                    {lang === 'sv' ? `Anslut (+${app.demandMW} MW)` : `Approve (+${app.demandMW} MW)`}
+                    {lang === 'sv' ? `Anslut (+${app.demandMW})` : `Approve (+${app.demandMW})`}
                   </button>
                   <button
                     type="button"
                     onClick={() => onRejectApplicant(app.id)}
-                    className="flex-1 py-1 px-2 rounded bg-rose-950/50 border border-rose-700/60 hover:border-rose-400 text-rose-200 font-semibold text-[11px] flex items-center justify-center gap-1"
+                    className="flex-1 py-1 px-2 rounded bg-rose-950/50 border border-rose-700/60 hover:border-rose-400 text-rose-200 font-semibold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <ThumbsDown className="w-3 h-3" />
                     {lang === 'sv' ? 'Avslå' : 'Reject'}
@@ -251,50 +442,39 @@ export const ProjectsAndQueuePanel: React.FC<ProjectsAndQueuePanelProps> = ({
         </div>
       )}
 
-      {/* TAB 3: WITTY OPERATOR FIELD MANUAL */}
+      {/* TAB 4: OPERATOR MANUAL */}
       {tab === 'manual' && (
-        <div className="space-y-2.5 text-xs text-slate-300 overflow-y-auto pr-1 max-h-[540px] leading-relaxed">
+        <div className="space-y-2.5 text-xs text-slate-300 overflow-y-auto pr-1 max-h-[640px] leading-relaxed">
           <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
             <h4 className="font-bold text-emerald-300 mb-1">
-              1. {lang === 'sv' ? 'Heliga 50,00 Hz (Frekvensbalansen)' : 'The Sacred 50.00 Hz Rule'}
+              1. {lang === 'sv' ? 'SVK 2026 Reserver: FCR → aFRR → mFRR' : 'SVK 2026 Reserve Cascade'}
             </h4>
             <p className="text-[11px] text-slate-400">
               {lang === 'sv'
-                ? 'Produktion måste matcha Förbrukning + Export i varje sekund. Sjunker frekvensen under 49,50 Hz (underskott) eller stiger över 50,50 Hz (överskott i storm) löser reläskydden ut och släcker Sverige!'
-                : 'Total Generation must match Swedish Load + Subsea Exports every second. Stay below 49.50 Hz or above 50.50 Hz for 8 ticks and protection relays black out the nation!'}
+                ? 'FCR-N (±226 MW) håller 49,90–50,10 Hz. Vid störning (t.ex. Oskarshamn 3) fångar FCR-D Upp (+547 MW) och FCR-D Ned (-528 MW) fallet. aFRR (+97/-124 MW) jobbar automatiskt, men DU måste ropa av manuell mFRR (+1 300/-1 155 MW) i det elområde som orsakar felet!'
+                : 'FCR-N (±226 MW) guards 49.90–50.10 Hz. During major trips, FCR-D (+547/-528 MW) arrests the plunge while aFRR (+97/-124 MW) ramps in. YOU must manually dispatch mFRR (+1,300/-1,155 MW) in the culprit bidding zone to restore 50.00 Hz!'}
+            </p>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
+            <h4 className="font-bold text-indigo-300 mb-1">
+              2. {lang === 'sv' ? 'Samarbete med Grann-TSO:er' : 'Cooperating Neighboring TSOs'}
+            </h4>
+            <p className="text-[11px] text-slate-400">
+              {lang === 'sv'
+                ? 'Använd PICASSO-poolning med Statnett, Fingrid & Energinet för mer aFRR, beställ bilateral Mothandel (±350 MW) över gränserna, eller slå på HVDC Nödeffekt (+1 200 MW) i akut kris utan att få EU-böter!'
+                : 'Join Nordic PICASSO pooling with Statnett, Fingrid & Energinet for larger aFRR, order bilateral Mothandel (±350 MW) across borders, or trigger legal HVDC Emergency Power (+1,200 MW) in acute crises!'}
             </p>
           </div>
 
           <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
             <h4 className="font-bold text-amber-300 mb-1">
-              2. {lang === 'sv' ? 'Flaskhalsmiljardernas Ironi' : 'The Bottleneck Billions Paradox'}
+              3. {lang === 'sv' ? 'Flaskhalsmiljarder & Orsakande Elområde' : 'Culprit Zone & Bottleneck Billions'}
             </h4>
             <p className="text-[11px] text-slate-400">
               {lang === 'sv'
-                ? 'När 1950-talsledningarna (Snitt 2 & Snitt 4) slår i taket blir elen snorbillig i Luleå (SE1) och svindyr i Malmö (SE4). Prisskillnaden fyller DIN flaskhalskassa med miljarder — men gör skåningarna rasande!'
-                : 'When 1950s North–South lines saturate, SE1 gets dirt-cheap power while SE4 suffers continental price spikes. That price spread fills YOUR Bottleneck Vault with billions — while tanking Public Approval!'}
-            </p>
-          </div>
-
-          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
-            <h4 className="font-bold text-orange-300 mb-1">
-              3. {lang === 'sv' ? 'Dunkelflaute & Karlshamnsverket' : 'Dunkelflaute & Karlshamn Heavy Oil'}
-            </h4>
-            <p className="text-[11px] text-slate-400">
-              {lang === 'sv'
-                ? 'När vinden dör i hela norra Europa rusar Tysklandspriset och suger ut SE4. Dra igång Karlshamnsverket (+660 MW tjockolja), stryp Tysklandskabeln ("tekniskt underhåll") eller betala ut hemligstämplat elstöd!'
-                : 'When freezing windless Dunkelflaute hits Europe, Germany pulls max power from SE4. Fire up Karlshamnsverket (+660 MW oil), fake maintenance on the German cable (watch EU Fury!), or send classified Elstöd handouts.'}
-            </p>
-          </div>
-
-          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5">
-            <h4 className="font-bold text-fuchsia-300 mb-1">
-              4. {lang === 'sv' ? 'Flödesbaserad Modell & Försvarsmakten' : 'Flow-Based & Navy Radar Vetoes'}
-            </h4>
-            <p className="text-[11px] text-slate-400">
-              {lang === 'sv'
-                ? 'Flödesbaserad kapacitetsberäkning kramar ur +15% mer ur ledningarna men orsakar ibland "icke-intuitiva flöden" baklänges! Och ska du bygga havsvind i Östersjön — glöm inte Marinens ubåtsradar.'
-                : 'EU Flow-Based mode squeezes +15% extra MW out of old lines, at the risk of bizarre "non-intuitive" backflows. And before building Baltic offshore wind, beware the Swedish Navy\'s submarine radar veto!'}
+                ? 'Frekvensmätaren pekar direkt ut vilket elområde (SE1–SE4) som drar ner eller trycker upp Hz. Och kom ihåg: trånga 1950-talsledningar fyller din flaskhalskassa med miljarder — men gör skåningarna rasande!'
+                : 'The Frequency Gauge diagnoses which bidding zone (SE1–SE4) is pulling Hz down or pushing it up. Meanwhile, North–South bottlenecks fill your SVK vault with billions — while angering southern households!'}
             </p>
           </div>
         </div>
