@@ -117,3 +117,37 @@ Sweden is interconnected with six countries and cooperates closely across the No
 2. **🇫🇮 Fingrid (Finland — `2,000 MW` North AC incl. *Aurora Line* to SE1 + `1,200 MW` *Fenno-Skan 1 & 2* HVDC to SE3):** Synchronous Nordic partner. Supports **Fenno-Skan Mothandel / Olkiluoto-3 assistance** and mutual emergency sharing.
 3. **🇩🇰 Energinet (Denmark — `1,500 MW` *Öresund* AC to SE4 + `715 MW` *Konti-Skan 1 & 2* HVDC to SE3):** Bridges Nordic and Continental grids; supports wind transit countertrading and **HVDC Nödeffekt (EPC)** into SE3/SE4.
 4. **🇩🇪 50Hertz / TenneT (`600 MW` *Baltic Cable* HVDC to SE4)**, **🇵🇱 PSE (`600 MW` *SwePol Link* HVDC to SE4)**, and **🇱🇹 Litgrid (`700 MW` *NordBalt* HVDC to SE4):** `1,900 MW` combined southern HVDC links. Normally pull power south during continental *Dunkelflaute*, but cooperating via **HVDC Nödeffekt (Emergency Power Control)** or **Countertrading** lets SVK legally curb/reverse flows without provoking unilateral EU ACER fines (at a financial settlement cost + TSO Goodwill).
+
+
+---
+
+## 5. Iteration 3 — Deep-Cut Swedish Grid Comedy, Memes & Real Incidents (2021–2026)
+
+A second web scan turned up even more absurd, true-to-life Swedish electricity lore to weave into gameplay:
+
+1. ***Sydvästlänken* — Delayed 22 Times & All 570 Cable Joints Dug Up**
+   - SVK's flagship Hallsberg–Hörby HVDC link (meant to compensate for closing Barsebäck) had its inauguration postponed **22 times** over ~7 years due to French converter software bugs and underground flashovers requiring **all 570 buried cable joints** to be excavated and replaced.
+   - *In-Game:* Upgrade project *"Gräv upp alla 570 kabelskarvar på Sydvästlänken (igen)"* (+750 MW on *Snitt 4*).
+
+2. **The Vacuum Cleaner in the Snow, Wool Long-Johns (*Ullunderställ*) & *"Inte direkt kaffepengar"***
+   - Iconic 2022–2026 political meme cycle: campaigning in a snowy field holding a vacuum cleaner ("households shouldn't have to skimp on everyday chores!"), followed immediately by government energy-saving appeals to wear *ullunderställ* and shower smart, plus delayed *Elstöd* payouts where *Försäkringskassan* "searched for the wallet with a magnifying glass" and tiny payouts were defended as *"inte direkt kaffepengar"*, alongside dueling *"Putinpriser"* vs *"Rödgröna röran"* blame games.
+   - *In-Game:* New **"Ministerns Pressrum" (Political Spin Soundboard)** with cooldown actions (*Dammsugar- & Ullunderställskampanj*, *Skyll på Putinpriser / Förra Regeringen*, and *14,50 kr Elstöd — "Inte direkt kaffepengar!"*).
+
+3. **Agency Civil War: *Energimarknadsinspektionen (Ei)* vs. *Svenska kraftnät* & `10,000 €/MWh` mFRR Spikes**
+   - In 2025–2026, SVK's automated 15-minute balancing transition triggered grotesque imbalance price spikes (up to €10,000/MWh) that terrified wind producers, while regulator *Ei* openly threatened fellow state agency *SVK* with penalty fines (*vite*) over delays joining the EU *MARI* platform.
+   - *In-Game:* Crisis telex *"Myndighetskrig! Ei hotar SVK med vite över MARI & 10 000 €/MWh!"*.
+
+4. **CheckWatt Garage-Battery Gold Rush → "Biltemakorv" Crash**
+   - Tens of thousands of homeowners installed residential batteries expecting 2023-era FCR-D windfalls, saturating the reserve market until payouts collapsed — now parodied via a crisis where 40,000 garage batteries receive a buggy midnight OTA firmware update and oscillate in unison, plus an AI therapy datacenter applicant for depressed battery owners.
+
+5. **Solar Villa Owner Revolt (2026–2027) & Elnätsbolag Tariff Confusion**
+   - Removal of the 60-öre microproducer tax credit (Jan 1, 2026) followed by *Ei* scrapping the feed-in network fee exemption (for Jan 1, 2027) during frequent negative spot prices — meaning solar roof owners risk *paying* to export power, while *Ellevio*, *Vattenfall*, and *E.on* flip-flop on household *effektavgifter* (Ellevio scrapping its villa peak fee mid-2026 while others keep arcane formulas).
+   - *In-Game:* Solar Roof Revolt dilemma + *"Kvantdator för att tolka Ellevio/E.on/Vattenfalls nätfaktura"* project.
+
+6. **Shadow-Fleet Anchor Dragging in the Baltic Sea (*NordBalt / Estlink*)**
+   - Real Baltic subsea cable incidents where cargo vessels "accidentally" dragged heavy anchors across power and telecom links.
+   - *In-Game:* Crisis telex where a rusty freighter drags an anchor across *NordBalt (700 MW)*, suddenly tripping export load and jolting grid frequency.
+
+7. **Golden Eagles (*Kungsörn*), Municipal Vetoes, Substation Voles (*Åkersork*) & Foil Balloons**
+   - Wind parks felled by a single golden eagle territory or municipal vetoes, and 400 kV substations shorted out by a determined rodent or stray children's birthday foil balloon.
+   - *In-Game:* New crisis dilemmas and rotating **Radio Sundbyberg / Kvällspressen** ambient headlines.

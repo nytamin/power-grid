@@ -3,10 +3,13 @@ import {
   Atom,
   Banknote,
   Cable,
+  Coffee,
   Cpu,
   Droplets,
   Flame,
   Gauge,
+  Megaphone,
+  Shirt,
   Wind,
   Wrench,
 } from 'lucide-react';
@@ -24,6 +27,9 @@ interface DispatchPanelProps {
   onToggleGermanThrottle: () => void;
   onToggleKvartspris: () => void;
   onPayElstod: () => void;
+  onWoolCampaign: () => void;
+  onPoliticalBlame: () => void;
+  onCoffeeMoneyElstod: () => void;
 }
 
 export const DispatchPanel: React.FC<DispatchPanelProps> = ({
@@ -38,6 +44,9 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
   onToggleGermanThrottle,
   onToggleKvartspris,
   onPayElstod,
+  onWoolCampaign,
+  onPoliticalBlame,
+  onCoffeeMoneyElstod,
 }) => {
   const northHydroMW = state.zones.SE1.genHydroMW + state.zones.SE2.genHydroMW;
   const southHydroMW = state.zones.SE3.genHydroMW + state.zones.SE4.genHydroMW;
@@ -335,6 +344,100 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
             </div>
           </div>
           <span className="font-mono text-[11px] font-bold text-emerald-300 shrink-0">-10 Mdr</span>
+        </button>
+      </div>
+
+      {/* 3. Ministerns Pressrum & Svensk Politisk Kris-Spin */}
+      <div className="scada-panel rounded-xl p-3.5 space-y-2">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-pink-300 flex items-center gap-1.5">
+            <Megaphone className="w-3.5 h-3.5" />
+            {lang === 'sv' ? 'MINISTERNS PRESSRUM & KRIS-SPIN' : 'POLITICAL SPIN & MEME DESK'}
+          </h3>
+          {state.spinCooldownTicks > 0 && (
+            <span className="font-mono text-[10px] text-slate-400">
+              {lang === 'sv' ? `Presspaus: ${state.spinCooldownTicks}t` : `Cooldown: ${state.spinCooldownTicks}t`}
+            </span>
+          )}
+        </div>
+
+        {/* Vacuum Cleaner in the Snow & Wool Long-Johns */}
+        <button
+          type="button"
+          disabled={state.spinCooldownTicks > 0 || state.woolSavingsTicks > 0}
+          onClick={onWoolCampaign}
+          className="w-full flex items-center justify-between p-2 rounded-lg border bg-slate-900/75 border-slate-800 hover:border-pink-400/70 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2 pr-2">
+            <Shirt className="w-4 h-4 text-pink-400 shrink-0" />
+            <div>
+              <div className="font-semibold text-slate-100">
+                {lang === 'sv'
+                  ? 'Ullunderställ & "Dammsug inte kl 17!"-kampanj'
+                  : 'Wool Long-Johns & Snowy Vacuum Press Op'}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {state.woolSavingsTicks > 0
+                  ? lang === 'sv'
+                    ? `Aktivt i ${state.woolSavingsTicks} tick (-7% hushållslast)`
+                    : `Active for ${state.woolSavingsTicks} ticks (-7% residential load)`
+                  : lang === 'sv'
+                    ? '-7% hushållslast i 12 tick (50% risk för dammsugar-memes!)'
+                    : '-7% household load for 12 ticks (50% chance of vacuum-meme roast!)'}
+              </div>
+            </div>
+          </div>
+          <span className="font-mono text-[10.5px] font-bold text-pink-300 shrink-0">-7% MW</span>
+        </button>
+
+        {/* Blame Putinpriser / Rödgröna Röran */}
+        <button
+          type="button"
+          disabled={state.spinCooldownTicks > 0}
+          onClick={onPoliticalBlame}
+          className="w-full flex items-center justify-between p-2 rounded-lg border bg-slate-900/75 border-slate-800 hover:border-pink-400/70 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2 pr-2">
+            <Megaphone className="w-4 h-4 text-amber-300 shrink-0" />
+            <div>
+              <div className="font-semibold text-slate-100">
+                {lang === 'sv'
+                  ? 'Skyll på "Putinpriser" / "Rödgröna Röran" i Agenda'
+                  : 'TV Blame-Roulette ("Putin Prices" vs "Previous Gov")'}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {lang === 'sv'
+                  ? '0 MW producerad el, men avleder ilska (+5% Folkets Tålamod!)'
+                  : 'Generates 0.0 MW of electricity, deflects blame (+5% Approval!)'}
+              </div>
+            </div>
+          </div>
+          <span className="font-mono text-[10.5px] font-bold text-emerald-300 shrink-0">+5%</span>
+        </button>
+
+        {/* 14.50 SEK Elstöd ("Inte direkt kaffepengar!") */}
+        <button
+          type="button"
+          disabled={state.spinCooldownTicks > 0 || state.bottleneckMdr < 1.5}
+          onClick={onCoffeeMoneyElstod}
+          className="w-full flex items-center justify-between p-2 rounded-lg border bg-slate-900/75 border-slate-800 hover:border-amber-400/70 disabled:opacity-40 text-left text-xs transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2 pr-2">
+            <Coffee className="w-4 h-4 text-amber-400 shrink-0" />
+            <div>
+              <div className="font-semibold text-slate-100">
+                {lang === 'sv'
+                  ? 'Betala ut 14,50 kr i Elstöd ("Inte direkt kaffepengar!")'
+                  : 'Send 14.50 SEK Micro-Elstöd ("Hardly Coffee Money!")'}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {lang === 'sv'
+                  ? 'Försäkringskassan fram med luppen: -1,5 Mdr kr → +4% Tålamod'
+                  : 'Försäkringskassan magnifying glass: -1.5 Mdr SEK → +4% Approval'}
+              </div>
+            </div>
+          </div>
+          <span className="font-mono text-[10.5px] font-bold text-amber-300 shrink-0">-1.5 Mdr</span>
         </button>
       </div>
     </div>

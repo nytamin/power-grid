@@ -585,6 +585,60 @@ export const INITIAL_APPLICANTS: ConnectionApplicant[] = [
       sv: 'Transformatorn från 1961 börjar brumma olycksbådande bara du öppnar ansöknings-PDF:en.',
     },
   },
+  {
+    id: 'ulvon-surstromming-gpu',
+    name: 'Ulvöns Krypto & Surströmmingsjäsning AB',
+    sector: { en: 'Bitcoin Mining + Herring Fermentation', sv: 'Kryptobrytning & Surströmmingsjäsning' },
+    zone: 'SE2',
+    demandMW: 380,
+    feeMdr: 2.6,
+    approvalAccept: 3,
+    approvalReject: -1,
+    pitch: {
+      en: 'Uses 380 MW of GPU waste heat to speed-ferment 4 million cans of surströmming at 38°C.',
+      sv: 'Använder spillvärmen från 380 MW grafikkort till att snabbjäsa 4 miljoner burkar surströmming i 38°C.',
+    },
+    irony: {
+      en: 'Försvarsmakten already classified the exhaust vent as a biological deterrent.',
+      sv: 'Försvarsmakten har redan klassat frånluftsventilen som kemiskt avskräckningsvapen.',
+    },
+  },
+  {
+    id: 'taby-checkwatt-therapy',
+    name: 'Täby Batteri-Trauma & AI-Terapi',
+    sector: { en: 'AI Support for Home-Battery Bros', sv: 'AI-Jour för Deprimerade Villabatteriägare' },
+    zone: 'SE3',
+    demandMW: 420,
+    feeMdr: 3.1,
+    approvalAccept: 4,
+    approvalReject: -3,
+    pitch: {
+      en: '24/7 LLM counseling for 60,000 villa owners whose FCR-D battery income crashed from a Porsche to a lukewarm Biltema hotdog.',
+      sv: 'Dygnet-runt-terapi för 60 000 villaägare vars FCR-D-guldgruva krympte från 80 000 kr/år till en ljummen Biltemakorv i månaden.',
+    },
+    irony: {
+      en: ' Ironically powered by diesel generators whenever spot prices turn negative.',
+      sv: 'Drivs ironiskt nog av villaägarnas bortkopplade solcellsinverterare.',
+    },
+  },
+  {
+    id: 'skane-dk2-secession',
+    name: 'Skånska Landshövdingarnas Grävkonsortium',
+    sector: { en: 'Geopolitical Secession Trench & Pump', sv: 'Skånsk Utbrytargrävning vid Hallandsåsen' },
+    zone: 'SE4',
+    demandMW: 320,
+    feeMdr: 2.9,
+    approvalAccept: 5,
+    approvalReject: -5,
+    pitch: {
+      en: 'Electric giant excavators at Hallandsåsen to physically detach Skåne and float SE4 over to Danish bidding zone DK2.',
+      sv: 'Eldrivna jättegrävmaskiner vid Hallandsåsen för att fysiskt gräva loss Skåne och bogsera in SE4 i danska elområde DK2.',
+    },
+    irony: {
+      en: 'Backed by 94% of Malmö residents tired of paying 15x Luleå electricity prices.',
+      sv: 'Stöds av 94% av alla skåningar som tröttnat på att det är billigare att flytta till Luleå än att köra torktumlaren.',
+    },
+  },
 ];
 
 export const INITIAL_PROJECTS: GridProject[] = [
@@ -706,6 +760,46 @@ export const INITIAL_PROJECTS: GridProject[] = [
     irony: {
       en: 'Spare bolt had to be machined by a retired 79-year-old legend named Bengt in Västerås.',
       sv: 'Reservbulten fick svarvas för hand av en 79-årig pensionerad hedersknyffel i Västerås som heter Bengt.',
+    },
+  },
+  {
+    id: 'sydvastlanken-570-skarvar',
+    title: {
+      en: 'Dig Up All 570 Sydvästlänken Cable Joints (Again)',
+      sv: 'Gräv upp alla 570 kabelskarvar på Sydvästlänken (igen)',
+    },
+    category: 'grid',
+    costMdr: 8.5,
+    durationTicks: 13,
+    progressTicks: 0,
+    status: 'available',
+    description: {
+      en: 'Replaces every underground splice & patches the French converter software: +750 MW extra on Cut 4 (SE3→SE4)!',
+      sv: 'Byter samtliga 570 underjordiska skarvar och mutar den franska omriktarmjukvaran: +750 MW extra i Snitt 4 (SE3→SE4)!',
+    },
+    irony: {
+      en: 'Originally delayed 22 times over 7 years. What\'s a 23rd ribbon-cutting between friends?',
+      sv: 'Ursprungligen försenad 22 gånger på sju år. Vad gör väl en 23:e invigning mellan vänner?',
+    },
+  },
+  {
+    id: 'elnat-faktura-kvantdator',
+    title: {
+      en: 'Quantum Computer to Decode Ellevio/E.on/Vattenfall Bills',
+      sv: 'Kvantdator som begriper Ellevio, E.on & Vattenfalls nätfaktura',
+    },
+    category: 'flex',
+    costMdr: 5.5,
+    durationTicks: 7,
+    progressTicks: 0,
+    status: 'available',
+    description: {
+      en: 'Explains whether household peak fees are abolished, paused, or tripled. Permanently trims 4% peak demand & +10% Approval!',
+      sv: 'Reder ut om effektavgiften är slopad, pausad eller tredubblad. Kapar 4% hushållslast permanent & ger +10% Tålamod!',
+    },
+    irony: {
+      en: 'Previously required two PhDs in theoretical astrophysics just to boil an egg after 17:00.',
+      sv: 'Krävde tidigare doktorsexamen i astrofysik bara för att våga koka ägg efter kl 17:00.',
     },
   },
 ];
@@ -1017,4 +1111,425 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
       },
     ],
   },
+
+  baltic_anchor_drag: {
+    id: 'baltic_anchor_drag',
+    sender: {
+      en: 'COAST GUARD & LITGRID ALARM · Baltic Sea Seabed',
+      sv: 'KUSTBEVAKNINGEN & LITGRID · Östersjöns Havsbotten',
+    },
+    title: {
+      en: 'Rusty Freighter "Accidentally" Dragged Anchor 90 km Over NordBalt!',
+      sv: 'Mystiskt fartyg "råkade" släpa 12-tons ankare 90 km över NordBalt!',
+    },
+    body: {
+      en: 'A 240-meter bulk carrier with a broken compass claims it "didn\'t notice" dragging its anchor right through the 700 MW NordBalt subsea HVDC cable between Nybro (SE4) and Lithuania! Sudden 700 MW export loss jolts SE4 frequency UP!',
+      sv: 'Ett rostigt lastfartyg hävdar att kaptenen "inte märkte" att ett 12-tons ankare släpade längs botten rakt över NordBalt-kabeln (700 MW mellan Nybro och Litauen)! Plötsligt exportbortfall trycker upp frekvensen!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Scramble Subsea Repair Ship & Navy Corvette (-4.0 Mdr SEK, 8 ticks)',
+          sv: 'Skicka ut kabelreparationsfartyg & korvett (-4,0 Mdr kr, 8 tick)',
+        },
+        tooltip: {
+          en: 'NordBalt offline for only 8 ticks, +12% Neighbor TSO Goodwill with Litgrid!',
+          sv: 'NordBalt ur drift i bara 8 tick, +12% TSO-Goodwill hos tacksamma Litgrid!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 4.0).toFixed(2))),
+          nordBaltSeveredTicks: 8,
+          tsoGoodwill: Math.min(100, s.tsoGoodwill + 12),
+          logHeadline: {
+            outlet: 'MARINEN / SVT',
+            severity: 'warn',
+            text: {
+              en: 'ANCHOR INCIDENT IN BALTIC: Navy escorts "forgetful" cargo captain while SVK splices NordBalt in record time.',
+              sv: 'ANKARDRAMAT I ÖSTERSJÖN: Marinen bordade "glömsk" kapten medan SVK skarvar NordBalt på rekordtid!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Wait for Standard Insurance Adjuster (NordBalt offline 24 ticks!)',
+          sv: 'Vänta på försäkringsbolagets handläggare (NordBalt av i 24 tick!)',
+        },
+        tooltip: {
+          en: 'Free! Keeps 700 MW inside SE4 (cheaper Skåne prices!), but -16% TSO Goodwill & +10% EU Fury',
+          sv: 'Gratis! Håller kvar 700 MW i SE4 (lägre skånskt elpris!), men Litauen & EU blir skogstokiga!',
+        },
+        effect: (s) => ({
+          nordBaltSeveredTicks: 24,
+          tsoGoodwill: Math.max(0, s.tsoGoodwill - 16),
+          euFury: Math.min(100, s.euFury + 10),
+          publicApproval: Math.min(100, s.publicApproval + 5),
+          logHeadline: {
+            outlet: 'SYDSVENSKAN',
+            severity: 'info',
+            text: {
+              en: 'IRONY IN SKÅNE: Severed Baltic export cable accidentally gives Malmö reasonable electricity prices for three weeks.',
+              sv: 'SKÅNSK IRONI: Avsliten utlandskabel råkade ge Malmö rimliga elpriser — "Ta god tid på er med lagningen!"',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  ei_vs_svk_mari_vite: {
+    id: 'ei_vs_svk_mari_vite',
+    sender: {
+      en: 'AGENCY CIVIL WAR · Energimarknadsinspektionen (Ei) vs SVK',
+      sv: 'MYNDIGHETSKRIG · Energimarknadsinspektionen (Ei) mot SVK',
+    },
+    title: {
+      en: 'Regulator Ei Threatens SVK With Fines While mFRR Hits €10,000/MWh!',
+      sv: 'Ei hotar SVK med miljardvite samtidigt som obalanspriset når 10 000 €/MWh!',
+    },
+    body: {
+      en: 'Peak Swedish bureaucracy: Government agency Ei is threatening fellow government agency Svenska kraftnät with penalty fines for stalling EU\'s MARI platform — right as 15-minute automated balancing glitches spike imbalance prices to €10,000/MWh!',
+      sv: 'Svensk förvaltningskomik på toppnivå: Statliga myndigheten Ei hotar statliga myndigheten SVK med vite om ni inte kopplar på EU-plattformen MARI — samtidigt som 15-minutersbalanseringen nyss gav 10 000 €/MWh i obalanspris!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Cap Imbalance Speculators & Counter-Sue Ei in Administrative Court',
+          sv: 'Stoppa obalans-spekulanterna & överklaga Ei till Förvaltningsrätten',
+        },
+        tooltip: {
+          en: '-1.5 Mdr legal consultants, +8% Public Approval, +9% EU Fury',
+          sv: '-1,5 Mdr kr till jurister, +8% Folkets Tålamod, +9% EU-vrede',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 1.5).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 8),
+          euFury: Math.min(100, s.euFury + 9),
+          logHeadline: {
+            outlet: 'TIDNINGEN NÄRINGSLIVET',
+            severity: 'warn',
+            text: {
+              en: 'STATE SUES STATE: Svenska kraftnät battles Ei in court — "Joining MARI uncooked would cost consumers billions!"',
+              sv: 'STATEN STÄMMER STATEN: Öppet bråk mellan SVK och Ei — "Obalanspriserna på 10 000 euro raderar ut vindbolagen!"',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Rush Live onto EU MARI Algorithm Tonight ("YOLO in Production!")',
+          sv: 'Koppla in otestad MARI-algoritm direkt i produktion ikväll ("YOLO!")',
+        },
+        tooltip: {
+          en: '-14% EU Fury, costs -5.0 Mdr SEK in wild €10,000/MWh mFRR bids!',
+          sv: 'Blidkar Ei & EU (-14% EU-vrede), men kostar 5,0 Mdr kr i galna 10 000-eurobud!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 5.0).toFixed(2))),
+          euFury: Math.max(0, s.euFury - 14),
+          logHeadline: {
+            outlet: 'DI DIGITAL',
+            severity: 'crisis',
+            text: {
+              en: '€10,000/MWh JACKPOT: Diesel generator in a Västerås parking lot earned 48 million SEK in 15 minutes on MARI!',
+              sv: '10 000 EURO/MWh-JACKPOTT: Ett reservaggregat bakom en pizzeria i Västerås tjänade 48 miljoner på en kvart!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  solar_villa_revolt_2027: {
+    id: 'solar_villa_revolt_2027',
+    sender: {
+      en: 'ANGRY MICROPRODUCERS · Villaägarnas Riksförbund',
+      sv: 'SOLCELLSUPPRORET · Rasande Mikroproducenter i Villaförorten',
+    },
+    title: {
+      en: '"First You Killed the 60-Öre Credit — Now We PAY to Export Solar?!"',
+      sv: '"Först rök 60-öringen — nu måste vi BETALA nätavgift för att ge bort solel?!"',
+    },
+    body: {
+      en: 'After abolishing the 60-öre tax credit (Jan 2026) and scrapping the feed-in fee exemption (Jan 2027) to obey EU rules, 180,000 solar roof owners discovered that during minus-price hours they pay BOTH Nord Pool and E.on/Ellevio to export power! They threaten to flip all inverters off simultaneously at noon!',
+      sv: 'Först slopades 60-öringen (2026), och nu införs inmatningsavgift på elnätet (2027)! Under timmar med minuspris tvingas 180 000 solcellsvillor BETALA både elbörsen och nätbolaget för att skicka ut sin el. Nu hotar alla att slå av sina växelriktare exakt kl 12:00!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Offer Emergency "Grid-Benefit" Rebate from Bottleneck Vault (-4.5 Mdr)',
+          sv: 'Inför akut "Nätnytte-bonus" ur flaskhalskassan (-4,5 Mdr kr)',
+        },
+        tooltip: {
+          en: '-4.5 Mdr SEK, +11% Public Approval, +6% EU Fury ("Illegal state subsidy!")',
+          sv: '-4,5 Mdr kr, +11% Folkets Tålamod, +6% EU-vrede ("Otillåtet statsstöd!")',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 4.5).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 11),
+          euFury: Math.min(100, s.euFury + 6),
+          logHeadline: {
+            outlet: 'VILLAÄGAREN',
+            severity: 'good',
+            text: {
+              en: 'SOLAR PEACE IN TÄBY: SVK steps in with grid-benefit bonus so roof panels don\'t have to be covered with tarps.',
+              sv: 'SOLCELLSFRED I TÄBY: SVK räddar mikroproducenterna — villaägarna slipper täcka takpanelerna med presenning!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Shrug & Quote EU Market Regulation ("Buy a home sauna instead!")',
+          sv: 'Hänvisa iskallt till EU:s elmarknadsförordning ("Köp en bastu istället!")',
+        },
+        tooltip: {
+          en: 'Saves cash & -6% EU Fury, but -12% Public Approval as solar dads rage on Facebook!',
+          sv: 'Gratis & -6% EU-vrede, men -12% Folkets Tålamod när alla solcellsgrupper på Facebook kokar!',
+        },
+        effect: (s) => ({
+          euFury: Math.max(0, s.euFury - 6),
+          publicApproval: Math.max(0, s.publicApproval - 12),
+          logHeadline: {
+            outlet: 'AFTONBLADET PLUS',
+            severity: 'crisis',
+            text: {
+              en: 'SOLAR RAGE: "I spent 240,000 SEK on roof panels and just got billed 19 SEK for donating electricity to my neighbor!"',
+              sv: 'SOLCELLSILSKAN: "Jag lade 240 000 kr på soltak — fick precis betala 19 kr för att skänka el till grannen!"',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  vole_and_foil_balloon: {
+    id: 'vole_and_foil_balloon',
+    sender: {
+      en: 'SUBSTATION ALARM · Hallsberg 400 kV Switchyard',
+      sv: 'STÄLLVERKSLARM · Hallsberg 400 kV Knutpunkt',
+    },
+    title: {
+      en: 'One Ambitious Vole & a Paw Patrol Foil Balloon Hit Hallsberg 400 kV!',
+      sv: 'En åkersork och en Paw Patrol-folieballong slog precis ut Hallsberg!',
+    },
+    body: {
+      en: 'Forget cyberwarfare: Sweden\'s 400 kV backbone was just shorted out simultaneously by a chunky field vole chewing a relay cable AND a stray metallic helium balloon from Kalas-Kalle\'s 6th birthday party! Cut 2 & Cut 4 capacity drops unless cleared fast!',
+      sv: 'Glöm cyberkrig: Stamnätets viktigaste knutpunkt kortslöts precis av en välmatad åkersork i ett reläskåp OCH en förrymd Paw Patrol-folieballong från ett 6-årskalas! Snitt 2 & Snitt 4 tappar kapacitet!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Send Live-Line Helicopter Crew & Humane Vole Whisperer (-2.5 Mdr)',
+          sv: 'Skicka helikopterlinjelag & auktoriserad sork-viskare (-2,5 Mdr kr)',
+        },
+        tooltip: {
+          en: 'Costs 2.5 Mdr SEK; prevents trunk line derating!',
+          sv: 'Kostar 2,5 Mdr kr; räddar överföringskapaciteten i Snitt 2 & 4 direkt!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 2.5).toFixed(2))),
+          logHeadline: {
+            outlet: 'NERIKES ALLEHANDA',
+            severity: 'info',
+            text: {
+              en: 'GRID SAVED FROM PAW PATROL: Helicopter crew snags rogue Chase balloon off 400 kV busbar; vole relocated to luxury meadow.',
+              sv: 'STAMNÄTET RÄDDAT FRÅN PAW PATROL: Helikopter plockade ner folieballong från 400 kV-skena — sorken utsläppt på lyxäng!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'De-Energize Busbar & Send Maintenance Van in Morning Traffic',
+          sv: 'Koppla bort skenan och skicka servicebilen i morgonköerna',
+        },
+        tooltip: {
+          en: 'Free, but Cut 2 & Cut 4 lose -25% capacity for 12 ticks!',
+          sv: 'Gratis, men Snitt 2 & Snitt 4 tappar 25% överföringskapacitet i 12 tick!',
+        },
+        effect: (s) => ({
+          substationRodentTicks: 12,
+          logHeadline: {
+            outlet: 'EXPRESSEN',
+            severity: 'warn',
+            text: {
+              en: 'RODENT BOTTLENECK: Single 40-gram vole splits Swedish electricity market in half — SE4 prices jump!',
+              sv: 'SORK-CHOCKEN: En enda 40-grams gnagare delar Sveriges elmarknad mitt itu — skånska priset rusar!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  golden_eagle_veto: {
+    id: 'golden_eagle_veto',
+    sender: {
+      en: 'COURT RULING & MUNICIPAL COUNCIL · Jämtland / SE2',
+      sv: 'MARK- OCH MILJÖDOMSTOLEN & KOMMUNFULLMÄKTIGE · SE2',
+    },
+    title: {
+      en: 'Golden Eagle "Gösta" & Municipal Veto Block 850 MW Wind Expansion!',
+      sv: 'Kungsörnen "Gösta" & kommunalt veto fäller 850 MW vindkraft!',
+    },
+    body: {
+      en: 'Birdwatchers spotted Golden Eagle Gösta looking pensively toward a ridge 4.3 km from a ready-to-connect SE2 wind park, while municipal politicians invoked the Municipal Veto because turbines spoil the view from the mayor\'s moose-hunting tower!',
+      sv: 'Ornitologer såg kungsörnen Gösta blicka tankfullt mot en bergskam 4,3 km från en ny vindpark, samtidigt som kommunen lade in kommunalt veto eftersom verken skymmer utsikten från kommunalrådets älgtorn!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Fund Eagle Habitat Sanctuary & Municipal "Wind Bonus" (-5.0 Mdr)',
+          sv: 'Finansiera örnreservat + kommunal "vindpeng" & nytt älgtorn (-5,0 Mdr)',
+        },
+        tooltip: {
+          en: '-5.0 Mdr SEK → Permanently adds +850 MW Wind Capacity in SE2!',
+          sv: '-5,0 Mdr kr → Kungsörnen nöjd, kommunen mutad och +850 MW ny vindkraft i SE2!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 5.0).toFixed(2))),
+          zones: {
+            ...s.zones,
+            SE2: {
+              ...s.zones.SE2,
+              windMaxMW: s.zones.SE2.windMaxMW + 850,
+            },
+          },
+          logHeadline: {
+            outlet: 'JÄMTLANDS TIDNING',
+            severity: 'good',
+            text: {
+              en: 'WIN-WIN IN JÄMTLAND: Golden Eagle Gösta gets 500 hectares of organic hare forest; mayor gets heated moose tower; SE2 gets +850 MW!',
+              sv: ' HISTORISK KOMPROMISS: Kungsörnen Gösta fick eget naturreservat och kommunalrådet fick eluppvärmt älgtorn (+850 MW vind)!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Respect the Veto & Cancel the Wind Park (+6% Approval)',
+          sv: 'Respektera det kommunala vetot och skrota parken (+6% Tålamod)',
+        },
+        tooltip: {
+          en: '0 MW added, +6% Public Approval from happy cottage owners',
+          sv: 'Ingen ny el, men +6% Folkets Tålamod från jublande stugägare!',
+        },
+        effect: (s) => ({
+          publicApproval: Math.min(100, s.publicApproval + 6),
+          logHeadline: {
+            outlet: 'SVT JÄMTLAND',
+            severity: 'info',
+            text: {
+              en: '81% VETO RECORD CONTINUES: Another wind park shelved — Gösta the Eagle unavailable for comment.',
+              sv: 'KOMMUNALA VETOT SLÅR TILL IGEN: Vindparken skrotas — kungsörnen Gösta avböjer att kommentera domen.',
+            },
+          },
+        }),
+      },
+    ],
+  },
 };
+
+export const AMBIENT_FUNNY_HEADLINES: Array<{
+  outlet: string;
+  severity: 'info' | 'warn' | 'crisis' | 'good';
+  text: { en: string; sv: string };
+}> = [
+  {
+    outlet: 'ELLEVIO / E.ON / VATTENFALL',
+    severity: 'info',
+    text: {
+      en: 'TARIFF CONFUSION: Ellevio scraps villa peak-load fee while neighbor grid company introduces a 4D integral formula based on lunar phases.',
+      sv: 'FAKTUAKAOSET: Ellevio slopar effektavgiften för villor samtidigt som grannbolaget inför en 4D-integral baserad på månfasen.',
+    },
+  },
+  {
+    outlet: 'CHECKWATT-FORUMET',
+    severity: 'info',
+    text: {
+      en: 'GARAGE BATTERY UPDATE: Nacka dad checks January FCR-D payout — earned 38.50 SEK ("Almost covers half a Biltema hotdog combo!").',
+      sv: 'BATTERIDRÖMMEN SPRACK: Pappa i Nacka kollade månadens FCR-D-ersättning — 38,50 kr ("Räcker till sju Biltemakorvar!").',
+    },
+  },
+  {
+    outlet: 'MEME-ARKIVET',
+    severity: 'info',
+    text: {
+      en: 'VIRAL THROWBACK: Photo of politician posing with a vacuum cleaner in a snowy meadow resurfaces as spot prices tick upward.',
+      sv: 'VIRALA KLASSIKERN: Bilden med dammsugaren i snön sprids igen på X precis när kvällens elpristopp slår till.',
+    },
+  },
+  {
+    outlet: 'FÖRSÄKRINGSKASSAN',
+    severity: 'info',
+    text: {
+      en: 'ELSTÖD TRIVIA: Household received 14 SEK electricity subsidy after 11 months of processing — Minister insists "It\'s hardly coffee money!"',
+      sv: 'ELSTÖDS-REKORDET: Hushåll fick 14 kronor utbetalt efter elva månaders handläggning — "Det är inte direkt kaffepengar!"',
+    },
+  },
+  {
+    outlet: 'HELSINGBORGS DAGBLAD',
+    severity: 'warn',
+    text: {
+      en: 'MATH CHECK: Currently cheaper for a Malmö family of four to fly to Luleå and use a hotel hairdryer than to run their tumble dryer at home.',
+      sv: 'UTRÄKNINGEN: Just nu billigare för en barnfamilj i Malmö att flyga till Luleå och tvätta än att starta torktumlaren i källaren.',
+    },
+  },
+  {
+    outlet: 'DN EKONOMI',
+    severity: 'info',
+    text: {
+      en: 'VAULT UPDATE: SVK\'s bottleneck pile approaches 97 billion SEK — economists ask if Sundbyberg is building a Scrooge McDuck diving board.',
+      sv: 'MILJARDBERGET VÄXER: SVK:s flaskhalsintäkter närmar sig 97 miljarder — "Har generaldirektören byggt en Joakim von Anka-bassäng?"',
+    },
+  },
+  {
+    outlet: 'SYDVÄSTLÄNKEN-NYTT',
+    severity: 'info',
+    text: {
+      en: 'HISTORIC MILESTONE: Sydvästlänken went 72 consecutive hours without needing a 571st cable joint excavated or a French software reboot!',
+      sv: 'HISTORISKT REKORD: Sydvästlänken har nu gått i 72 timmar i sträck utan att en enda av de 570 kabelskarvarna brunnit upp!',
+    },
+  },
+  {
+    outlet: 'ENERGIMYNDIGHETEN TIPSAR',
+    severity: 'info',
+    text: {
+      en: 'WINTER SAVINGS GUIDE: "Put on merino wool long-johns, shower in 85 seconds, and cuddle a neighbor if frequency drops below 49.90 Hz."',
+      sv: 'SPARTIPSET: "Dra på dubbla ullunderställ, duscha på 85 sekunder och krama en granne om frekvensen går under 49,90 Hz."',
+    },
+  },
+  {
+    outlet: 'NORRBOTTENS-KURIREN',
+    severity: 'good',
+    text: {
+      en: 'SE1 LIFESTYLE: Kiruna retiree leaves electric sauna, waffle iron, and heated driveway running 24/7 "out of solidarity with grid frequency".',
+      sv: 'LIVET I SE1: Pensionär i Kiruna kör bastun, våffeljärnet och eluppvärmda uppfarten dygnet runt "för att hjälpa SVK med överfrekvensen".',
+    },
+  },
+  {
+    outlet: 'SOLCELLSKOLLEN',
+    severity: 'warn',
+    text: {
+      en: '2027 RULE SHOCK: Solar owner wraps roof in black plastic tarp on sunny windy Sunday so he won\'t be billed for exporting clean energy.',
+      sv: '2027-REGLERNA: Solcellsägare täckte villataket med svart presenning i solskenet för att slippa betala inmatningsavgift vid minuspris.',
+    },
+  },
+  {
+    outlet: 'VG NORGE',
+    severity: 'info',
+    text: {
+      en: 'OSLO TABLOID FURY: Norwegian voters blame "Svenskepriser" and Cut-2 bottlenecks because Oslo spot price rose by 4 øre!',
+      sv: 'NORSK TABLOIDILSKA: Norska väljare rasar mot "svenskepriser" efter att elpriset i Oslo steg med fyra norska öre!',
+    },
+  },
+  {
+    outlet: 'SVT AGENDA',
+    severity: 'info',
+    text: {
+      en: 'PARTY LEADER DEBATE: 45 minutes spent arguing whether tonight\'s spot price is "Putin Prices" or "The Red-Green Mess" — 0 megawatts generated.',
+      sv: 'PARTILEDARDEBATTEN: 45 minuters gräl om huruvida elpriset beror på "Putinpriser" eller "Rödgröna röran" — gav exakt 0,0 MW i nätet.',
+    },
+  },
+];

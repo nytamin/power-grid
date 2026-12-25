@@ -1,4 +1,5 @@
 import {
+  AMBIENT_FUNNY_HEADLINES,
   CHAPTERS,
   createInitialCorridors,
   createInitialNeighbors,
@@ -264,6 +265,10 @@ export function createInitialGameState(): GameState {
     germanCableThrottle: false,
     kvartsprisShockActive: false,
     moratoriumTicks: 0,
+    woolSavingsTicks: 0,
+    spinCooldownTicks: 0,
+    nordBaltSeveredTicks: 0,
+    substationRodentTicks: 0,
 
     hydroReservoirPct: 80,
     bottleneckMdr: 64.0,
@@ -282,6 +287,7 @@ export function createInitialGameState(): GameState {
     projects: INITIAL_PROJECTS.map((p) => ({ ...p })),
     activeDilemma: null,
     triggeredEvents: [],
+    usedJokeIndices: [],
     news: initialNews,
     freqHistory: Array(36).fill(50.0),
   };
@@ -333,11 +339,18 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     state.projects.find((p) => p.id === 'baltic-offshore-wind')?.status === 'completed';
   const bessBuilt =
     state.projects.find((p) => p.id === 'bess-svangmassa')?.status === 'completed';
+  const sydvast570Built =
+    state.projects.find((p) => p.id === 'sydvastlanken-570-skarvar')?.status === 'completed';
+  const billQuantumBuilt =
+    state.projects.find((p) => p.id === 'elnat-faktura-kvantdator')?.status === 'completed';
 
   const reservoirPenalty =
     state.hydroReservoirPct <= 2 ? 0.15 : state.hydroReservoirPct < 12 ? 0.65 : 1.0;
   const curtailMult = 1 - state.windCurtailmentPct / 100;
-  const residentialTariffMult = state.kvartsprisShockActive ? 0.86 : 1.0;
+  const residentialTariffMult =
+    (state.kvartsprisShockActive ? 0.86 : 1.0) *
+    (state.woolSavingsTicks > 0 ? 0.93 : 1.0) *
+    (billQuantumBuilt ? 0.96 : 1.0);
 
   // 1. Update Neighboring TSO Cross-Border Flows
   const neighbors = { ...state.neighbors };
@@ -370,8 +383,23 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   };
   neighbors.LT_LITGRID = {
     ...neighbors.LT_LITGRID,
-    marketFlowMW: -Math.round(700 * weather.continentalPullFactor * continentalCapMult),
-    emergencyEpcMW: state.hvdcEpcActive ? 200 : 0,
+    marketFlowMW:
+      state.nordBaltSeveredTicks > 0
+        ? 0
+        : -Math.round(700 * weather.continentalPullFactor * continentalCapMult),
+    countertradeMW: state.nordBaltSeveredTicks > 0 ? 0 : neighbors.LT_LITGRID.countertradeMW,
+    emergencyEpcMW:
+      state.nordBaltSeveredTicks > 0 ? 0 : state.hvdcEpcActive ? 200 : 0,
+    statusNote:
+      state.nordBaltSeveredTicks > 0
+        ? {
+            en: `⚓ CABLE SEVERED BY ANCHOR! Repair ship splicing (${state.nordBaltSeveredTicks} ticks left).`,
+            sv: `⚓ AVSLITEN AV FARTYGSANKARE! Kabelskepp skarvar (${state.nordBaltSeveredTicks} tick kvar).`,
+          }
+        : {
+            en: 'Synchronized with Continental Europe; relies on Nybro HVDC link.',
+            sv: 'Baltikum synkat med Kontinentaleuropa; hög last på Nybro-kabeln.',
+          },
   };
 
   let netCrossBorderMW = 0;
@@ -461,6 +489,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
 
   // 5. Internal Swedish Trunk Corridors (Snitt 1, Snitt 2, Snitt 4)
   const flowBoost = state.flowBasedActive ? 1.15 : 1.0;
+  const rodentPenalty = state.substationRodentTicks > 0 ? 0.75 : 1.0;
   const corridors = { ...state.corridors };
 
   corridors.SNITT1 = {
@@ -470,13 +499,15 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   corridors.SNITT2 = {
     ...corridors.SNITT2,
     currentLimitMW: Math.round(
-      (corridors.SNITT2.baseLimitMW + (nordSydBuilt ? 1600 : 0)) * flowBoost
+      (corridors.SNITT2.baseLimitMW + (nordSydBuilt ? 1600 : 0)) * flowBoost * rodentPenalty
     ),
   };
   corridors.SNITT4 = {
     ...corridors.SNITT4,
     currentLimitMW: Math.round(
-      (corridors.SNITT4.baseLimitMW + (nordSydBuilt ? 900 : 0)) * flowBoost
+      (corridors.SNITT4.baseLimitMW + (nordSydBuilt ? 900 : 0) + (sydvast570Built ? 750 : 0)) *
+        flowBoost *
+        rodentPenalty
     ),
   };
 
@@ -780,6 +811,30 @@ export function stepSimulation(prev: GameState): GameState {
   if (s.moratoriumTicks > 0) {
     s.moratoriumTicks -= 1;
   }
+  if (s.woolSavingsTicks > 0) {
+    s.woolSavingsTicks -= 1;
+  }
+  if (s.spinCooldownTicks > 0) {
+    s.spinCooldownTicks -= 1;
+  }
+  if (s.nordBaltSeveredTicks > 0) {
+    s.nordBaltSeveredTicks -= 1;
+    if (s.nordBaltSeveredTicks === 0) {
+      news = appendNews(
+        news,
+        s.tick,
+        'LITGRID / SVK',
+        {
+          en: 'NORDBALT CABLE RE-ENERGIZED (700 MW): Subsea anchor splice complete between Nybro and Lithuania!',
+          sv: 'NORDBALT I DRIFT IGEN (700 MW): Undervattensskarven mellan Nybro och Litauen är färdig!',
+        },
+        'good'
+      );
+    }
+  }
+  if (s.substationRodentTicks > 0) {
+    s.substationRodentTicks -= 1;
+  }
 
   if (s.nonIntuitiveTicks > 0) {
     s.nonIntuitiveTicks -= 1;
@@ -832,6 +887,9 @@ export function stepSimulation(prev: GameState): GameState {
 
     if (proj.id === 'smr-press-conference') {
       s.publicApproval = Math.min(100, s.publicApproval + 18);
+    }
+    if (proj.id === 'elnat-faktura-kvantdator') {
+      s.publicApproval = Math.min(100, s.publicApproval + 10);
     }
 
     news = appendNews(
@@ -999,9 +1057,9 @@ export function stepSimulation(prev: GameState): GameState {
   }
   s.euFury = Number(clamp(s.euFury + euDelta, 0, 100).toFixed(1));
 
-  // 8. Satirical Reactive Tabloid Headlines
-  if (s.tick % 15 === 0) {
-    if (s.karlshamnActive) {
+  // 8. Satirical Reactive Tabloid Headlines & Ambient Swedish Grid Comedy
+  if (s.tick % 10 === 0) {
+    if (s.karlshamnActive && s.tick % 20 === 0) {
       news = appendNews(
         news,
         s.tick,
@@ -1012,7 +1070,7 @@ export function stepSimulation(prev: GameState): GameState {
         },
         'warn'
       );
-    } else if (se4Price >= 500 && s.zones.SE1.spotPriceOre <= 25) {
+    } else if (se4Price >= 520 && s.zones.SE1.spotPriceOre <= 25 && s.tick % 20 === 0) {
       news = appendNews(
         news,
         s.tick,
@@ -1023,25 +1081,44 @@ export function stepSimulation(prev: GameState): GameState {
         },
         'crisis'
       );
+    } else {
+      // Pick an un-aired ambient Swedish grid comedy flash!
+      let poolIndices = AMBIENT_FUNNY_HEADLINES.map((_, i) => i).filter(
+        (i) => !s.usedJokeIndices.includes(i)
+      );
+      if (poolIndices.length === 0) {
+        poolIndices = AMBIENT_FUNNY_HEADLINES.map((_, i) => i);
+        s.usedJokeIndices = [];
+      }
+      const chosenIdx = poolIndices[Math.floor(Math.random() * poolIndices.length)];
+      const joke = AMBIENT_FUNNY_HEADLINES[chosenIdx];
+      s.usedJokeIndices = [...s.usedJokeIndices, chosenIdx];
+      news = appendNews(news, s.tick, joke.outlet, joke.text, joke.severity);
     }
   }
 
-  // 9. Scripted Crisis Dilemmas
+  // 9. Scripted & Satirical Crisis Dilemmas across all 5 Chapters
   const valveUpgraded =
     s.projects.find((p) => p.id === 'oskarshamn-valve-upgrade')?.status === 'completed';
 
-  if (s.tick === 48 && !s.triggeredEvents.includes('datacenter_stampede_dec')) {
-    s.activeDilemma = SCRIPTED_DILEMMAS.datacenter_stampede_dec;
-    s.triggeredEvents = [...s.triggeredEvents, 'datacenter_stampede_dec'];
-  } else if (s.tick === 72 && !s.triggeredEvents.includes('fingrid_solidarity_call')) {
-    s.activeDilemma = SCRIPTED_DILEMMAS.fingrid_solidarity_call;
-    s.triggeredEvents = [...s.triggeredEvents, 'fingrid_solidarity_call'];
-  } else if (s.tick === 128 && !valveUpgraded && !s.triggeredEvents.includes('oskarshamn_valve_january')) {
-    s.activeDilemma = SCRIPTED_DILEMMAS.oskarshamn_valve_january;
-    s.triggeredEvents = [...s.triggeredEvents, 'oskarshamn_valve_january'];
-  } else if (s.tick === 172 && !s.triggeredEvents.includes('eu_bottleneck_raid')) {
-    s.activeDilemma = SCRIPTED_DILEMMAS.eu_bottleneck_raid;
-    s.triggeredEvents = [...s.triggeredEvents, 'eu_bottleneck_raid'];
+  const schedule: Array<{ tick: number; id: keyof typeof SCRIPTED_DILEMMAS; skip?: boolean }> = [
+    { tick: 24, id: 'vole_and_foil_balloon' },
+    { tick: 46, id: 'datacenter_stampede_dec' },
+    { tick: 64, id: 'golden_eagle_veto' },
+    { tick: 84, id: 'fingrid_solidarity_call' },
+    { tick: 106, id: 'baltic_anchor_drag' },
+    { tick: 128, id: 'oskarshamn_valve_january', skip: valveUpgraded },
+    { tick: 148, id: 'ei_vs_svk_mari_vite' },
+    { tick: 168, id: 'solar_villa_revolt_2027' },
+    { tick: 186, id: 'eu_bottleneck_raid' },
+  ];
+
+  for (const item of schedule) {
+    if (s.tick === item.tick && !item.skip && !s.triggeredEvents.includes(item.id)) {
+      s.activeDilemma = SCRIPTED_DILEMMAS[item.id];
+      s.triggeredEvents = [...s.triggeredEvents, item.id];
+      break;
+    }
   }
 
   // 10. Win / Loss Checks

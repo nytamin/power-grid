@@ -397,6 +397,86 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleWoolCampaign = () => {
+    sound.click(610);
+    applyOperatorChange((prev) => {
+      if (prev.spinCooldownTicks > 0) return prev;
+      const memeBackfire = Math.random() < 0.45;
+      const deltaApproval = memeBackfire ? -3 : 4;
+      const news = appendNews(
+        prev.news,
+        prev.tick,
+        memeBackfire ? 'X / MEME-STORM' : 'PRESSKONFERENS',
+        memeBackfire
+          ? {
+              en: 'MEME BACKFIRE: Citizens put on wool long-johns (-7% load), but roast the Minister with 10,000 snowy vacuum-cleaner memes (-3% Approval)!',
+              sv: 'MEME-BAKLÄXA: Svenskarna tar på ullunderställen (-7% last), men hånar regeringen med 10 000 bilder på dammsugaren i snön (-3% Tålamod)!',
+            }
+          : {
+              en: 'PATRIOTIC SHOWERING: Swedes wear double merino long-johns and vacuum at 03:15 AM (-7% load, +4% Approval)!',
+              sv: 'FOLKLIG UPPSLUTNING: Hela landet drar på ullunderställ och dammsuger kl 03:15 på natten (-7% hushållslast, +4% Tålamod)!',
+            },
+        memeBackfire ? 'warn' : 'good'
+      );
+      return {
+        ...prev,
+        woolSavingsTicks: 12,
+        spinCooldownTicks: 10,
+        publicApproval: Math.max(0, Math.min(100, Number((prev.publicApproval + deltaApproval).toFixed(1)))),
+        news,
+      };
+    });
+  };
+
+  const handlePoliticalBlame = () => {
+    sound.click(700);
+    setState((prev) => {
+      if (prev.spinCooldownTicks > 0) return prev;
+      const excuses = [
+        {
+          en: 'PRIME-TIME SPIN: Minister blames "Putin Prices", "German Dunkelflaute", and "Barsebäck 2005" in one single breath (+5% Approval, 0 MW added).',
+          sv: 'TV-SPIN I TOPPKLASS: Ministern skyller på "Putinpriser", "tysk Dunkelflaute" och "Barsebäck 2005" i ett enda andetag (+5% Tålamod, 0 MW ny el).',
+        },
+        {
+          en: 'OPPOSITION COUNTER-SPIN: Party leaders blame "The Red-Green Mess" vs "Market Failure" while standing next to a falukorv (+5% Approval).',
+          sv: 'DEBATTKLASSIKER: Partiledarna viftar med en falukorv i SVT Agenda och skyller på förra mandatperioden (+5% Tålamod).',
+        },
+      ];
+      const pick = excuses[Math.floor(Math.random() * excuses.length)];
+      const news = appendNews(prev.news, prev.tick, 'SVT AGENDA', pick, 'info');
+      return {
+        ...prev,
+        spinCooldownTicks: 11,
+        publicApproval: Math.min(100, Number((prev.publicApproval + 5).toFixed(1))),
+        news,
+      };
+    });
+  };
+
+  const handleCoffeeMoneyElstod = () => {
+    sound.cash();
+    setState((prev) => {
+      if (prev.spinCooldownTicks > 0 || prev.bottleneckMdr < 1.5) return prev;
+      const news = appendNews(
+        prev.news,
+        prev.tick,
+        'FÖRSÄKRINGSKASSAN',
+        {
+          en: 'MICRO-ELSTÖD PAID OUT: Citizens receive 14.50 SEK after Försäkringskassan found the wallet with a magnifying glass — "It\'s hardly coffee money!" (+4% Approval)',
+          sv: 'MIKRO-ELSTÖD UTBETALT: Hushållen får 14,50 kr på kontot efter att Försäkringskassan hittat plånboken med lupp — "Inte direkt kaffepengar!" (+4% Tålamod)',
+        },
+        'good'
+      );
+      return {
+        ...prev,
+        bottleneckMdr: Number((prev.bottleneckMdr - 1.5).toFixed(2)),
+        publicApproval: Math.min(100, Number((prev.publicApproval + 4).toFixed(1))),
+        spinCooldownTicks: 9,
+        news,
+      };
+    });
+  };
+
   const handleToggleBrownout = (zId: ZoneId) => {
     sound.breaker(true);
     applyOperatorChange((prev) => {
@@ -878,6 +958,9 @@ export const App: React.FC = () => {
               onToggleGermanThrottle={handleToggleGermanThrottle}
               onToggleKvartspris={handleToggleKvartspris}
               onPayElstod={handlePayElstod}
+              onWoolCampaign={handleWoolCampaign}
+              onPoliticalBlame={handlePoliticalBlame}
+              onCoffeeMoneyElstod={handleCoffeeMoneyElstod}
             />
           </div>
 

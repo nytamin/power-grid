@@ -253,6 +253,10 @@ export interface GameState {
   germanCableThrottle: boolean; // Unilateral fake maintenance (angers EU!)
   kvartsprisShockActive: boolean;
   moratoriumTicks: number;
+  woolSavingsTicks: number;     // "Ullunderställ & 90s dusch" campaign (-7% household load)
+  spinCooldownTicks: number;    // Cooldown for Ministerns Pressrum PR stunts
+  nordBaltSeveredTicks: number; // Shadow-fleet anchor dragged over NordBalt 700 MW cable!
+  substationRodentTicks: number;// Vole + Paw Patrol foil balloon derating Snitt 2/4!
 
   // Macro Resources
   hydroReservoirPct: number;
@@ -273,6 +277,7 @@ export interface GameState {
   projects: GridProject[];
   activeDilemma: CrisisDilemma | null;
   triggeredEvents: string[];
+  usedJokeIndices: number[];
   news: NewsItem[];
   freqHistory: number[];
 }
