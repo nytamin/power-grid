@@ -151,3 +151,31 @@ A second web scan turned up even more absurd, true-to-life Swedish electricity l
 7. **Golden Eagles (*Kungsörn*), Municipal Vetoes, Substation Voles (*Åkersork*) & Foil Balloons**
    - Wind parks felled by a single golden eagle territory or municipal vetoes, and 400 kV substations shorted out by a determined rodent or stray children's birthday foil balloon.
    - *In-Game:* New crisis dilemmas and rotating **Radio Sundbyberg / Kvällspressen** ambient headlines.
+
+
+---
+
+## 6. Iteration 4 — "More is More!": Weather Fronts, Christmas Peaks & Swedish National Events ("TV-Tablån i Sundbyberg")
+
+Real power grid operators monitor national TV schedules, holidays, school holidays, and severe weather fronts because cultural synchronization creates huge, sudden load ramps ("TV pickups") and regional demand migrations:
+
+### A. Live National Events & Severe Weather Calendar (*Rikskalendern & TV-Tablån*)
+Each event dynamically modifies **per-zone consumption (`SE1–SE4` MW)**, **generation multipliers** (e.g. blade icing, boxing-day hurricane winds, spring-winter solar surge), or **trunk line limits** (*Snitt 2* wet-snow icing), while a **Next Upcoming Event Forecast** lets the operator pre-position hydro, mFRR, and neighbor TSO *Mothandel*:
+
+1. **🕯️ Lucia-Morgon & Lussebulls-Chocken:** 3.2 million ovens baking saffron buns at 07:00 in pitch darkness (`+1,400 MW` across SE1–SE4).
+2. **📺 Julafton kl. 15:00 — *Kalle Anka*-Stiltjen → kl. 16:00 Julbordssmällen:** Calm dip while everyone watches Donald Duck, followed at 16:00 sharp by a violent **`+2,550 MW` Christmas ham, Janssons frestelse, sauna & dishwasher surge**!
+3. **🌬️ Annandagsstormen ("Julstormen Johannes"):** Boxing Day hurricane (`98%` wind output + rural tree-fall load drops = dangerous `>50.40 Hz` over-frequency test!).
+4. **🎆 Nyårsafton & Tolvslaget:** Hot tubs (*spabad*), patio heaters, and lobster gratins surging (`+1,500 MW`) right before midnight fireworks.
+5. **❄️ Underkylt Regn & Blötsnö-Kaos:** Blade icing slashes northern/central wind output by `-42%` ("de-icing heaters draw more power than the turbines generate!") and derates *Snitt 2* by `-15%`.
+6. **🥶 Arktisk Köldsänka (-41,6°C i Nikkaluokta):** Heat pumps hit their physical limit and resistive backup heaters (*elpatroner*) click on simultaneously across Sweden (`+2,700 MW`).
+7. **🎿 Sportlovet (v. 7–9) — Elbilskaravanen mot Fjällen:** Regional demand migration! 280,000 electric SUVs fast-charge northward along E4/E45 while 95,000 mountain cabin saunas and boot-dryers (*pjäxtorkar*) in `SE2` & northern `SE3` add `+1,850 MW` upstream of *Snitt 2*!
+8. **🎤 Melodifestivalen Final i Strawberry Arena:** Solna (`SE3`) pyrotechnics, LED floors, popcorn microwaves, and the legendary *Carola-fläkt* wind machine add `+1,450 MW` in SE3/SE4!
+9. **⚽ Fotbollsrysare: Sverige–Danmark (Halvtid & Straffar!):** Classic control-room TV pickup — 2.4 million simultaneous halftime kettle boils, fridge openings, and toilet flushes (spiking municipal water pumps!) inject a sudden `+2,050 MW` step load!
+10. **🏃 Vasaloppsmorgon & Vallajärns-Toppen:** Early Sunday spike in `SE2/SE3` (`+1,100 MW`) from 15,800 waxing irons (*vallajärn*) and 3 million pots of boiling blueberry soup.
+11. **🌮 Fredagsmys & Synkron Tacos-Stekning kl. 17:45:** Nationwide induction-stove mince frying + EV home-arrival charging (`+1,500 MW`).
+12. **☀️ Vårvinter-Solchock:** Clear `-5°C` sunny noon where 250,000 villa solar roofs dump `+2,100 MW` uncontrolled solar into `SE3/SE4`, driving minus prices!
+
+### B. New Festive/Cultural Dilemmas, Projects & Applicants
+- **Dilemmas:** *Gävlebocken Burning Under the 400 kV Line*, *Melodifestivalen Carola Wind-Machine Stuck at Max RPM*, *4,200 Sportlov EVs Stranded in a Malung Blizzard Queue*, and *Sweden–Denmark Penalty Shootout TV-Pickup*.
+- **Projects:** *"Arne Weise-AI: SVT Tablå-Kopplad Lastprediktor"* (cushions national cultural demand spikes by 35%) and *"Glykol- & Helikopteravisning för Nedisade Vindkraftsblad"* (prevents freezing-rain wind icing losses).
+- **Applicants:** *Sälens Mega-Snökanon & Uppvärmda Afterski-Pooler* (`490 MW`) and *Gävlebockens AI-Laserförsvar mot Pyromaner* (`290 MW`).

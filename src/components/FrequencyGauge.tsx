@@ -60,6 +60,8 @@ export const FrequencyGauge: React.FC<FrequencyGaugeProps> = ({
     zones.SE1.genWindMW + zones.SE2.genWindMW + zones.SE3.genWindMW + zones.SE4.genWindMW;
   const sumNuclear = zones.SE3.genNuclearMW + zones.SE4.genNuclearMW;
   const sumThermal = zones.SE4.genThermalMW;
+  const sumSolar =
+    zones.SE1.genSolarMW + zones.SE2.genSolarMW + zones.SE3.genSolarMW + zones.SE4.genSolarMW;
 
   const sparkPoints = freqHistory
     .map((f, idx) => {
@@ -126,8 +128,8 @@ export const FrequencyGauge: React.FC<FrequencyGaugeProps> = ({
             <div className="text-sky-300 font-extrabold text-base">
               {totalGenMW.toLocaleString()} <span className="text-[10px] font-normal">MW</span>
             </div>
-            <div className="text-[9.5px] text-slate-400 truncate" title={`Hydro ${sumHydro} | Wind ${sumWind} | Nuclear ${sumNuclear} | Oil ${sumThermal}`}>
-              V:{(sumHydro / 1000).toFixed(1)}k · Vi:{(sumWind / 1000).toFixed(1)}k · K:{(sumNuclear / 1000).toFixed(1)}k{sumThermal > 0 ? ` · O:${sumThermal}` : ''}
+            <div className="text-[9.5px] text-slate-400 truncate" title={`Hydro ${sumHydro} | Wind ${sumWind} | Nuclear ${sumNuclear} | Solar ${sumSolar} | Oil ${sumThermal}`}>
+              V:{(sumHydro / 1000).toFixed(1)}k · Vi:{(sumWind / 1000).toFixed(1)}k · K:{(sumNuclear / 1000).toFixed(1)}k{sumSolar > 0 ? ` · Sol:${sumSolar}` : ''}{sumThermal > 0 ? ` · O:${sumThermal}` : ''}
             </div>
           </div>
 

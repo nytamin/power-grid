@@ -5,11 +5,14 @@ import {
   CorridorState,
   CrisisDilemma,
   GridProject,
+  NationalEventDef,
+  NationalEventId,
   NeighborTSOId,
   NeighborTSOState,
   ReactorId,
   ReactorState,
   ReserveState,
+  ScheduledNationalEvent,
   WeatherId,
   WeatherProfile,
   ZoneId,
@@ -380,6 +383,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       genWindMW: 1404,
       genNuclearMW: 0,
       genThermalMW: 0,
+      genSolarMW: 0,
       demandMW: 1950,
       externalNetMW: 0,
       netTransferMW: 0,
@@ -401,6 +405,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       genWindMW: 3024,
       genNuclearMW: 0,
       genThermalMW: 0,
+      genSolarMW: 0,
       demandMW: 2700,
       externalNetMW: 250,
       netTransferMW: 0,
@@ -422,6 +427,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       genWindMW: 2050,
       genNuclearMW: 6900,
       genThermalMW: 0,
+      genSolarMW: 0,
       demandMW: 11950,
       externalNetMW: -450,
       netTransferMW: 0,
@@ -443,6 +449,7 @@ export function createInitialZones(): Record<ZoneId, ZoneState> {
       genWindMW: 1350,
       genNuclearMW: 0,
       genThermalMW: 0,
+      genSolarMW: 0,
       demandMW: 4450,
       externalNetMW: -790,
       netTransferMW: 0,
@@ -639,6 +646,42 @@ export const INITIAL_APPLICANTS: ConnectionApplicant[] = [
       sv: 'Stöds av 94% av alla skåningar som tröttnat på att det är billigare att flytta till Luleå än att köra torktumlaren.',
     },
   },
+  {
+    id: 'salen-afterski-snokanon',
+    name: 'Sälen & Åre Tropisk Afterski & Mega-Snökanon AB',
+    sector: { en: 'Snow Cannons + Outdoor Jacuzzis', sv: 'Snökanoner & Utomhus-Jacuzzis på Sportlovet' },
+    zone: 'SE2',
+    demandMW: 490,
+    feeMdr: 3.4,
+    approvalAccept: 5,
+    approvalReject: -4,
+    pitch: {
+      en: '490 MW of snow cannons and 39°C outdoor champagne pools so stockholmare can ski even when February is +11°C and raining.',
+      sv: '490 MW snökanoner och 39-gradiga bubbelpooler så att stockholmarna kan åka skidor på sportlovet även i +11°C och ösregn.',
+    },
+    irony: {
+      en: 'Peak load coincides down to the millisecond with 80,000 boot-dryers and sauna stoves at 16:30.',
+      sv: 'Maxlasten sammanfaller på millisekunden med 80 000 pjäxtorkar och fjällbastur kl 16:30.',
+    },
+  },
+  {
+    id: 'gavle-bock-laser',
+    name: 'Gävlebockens AI-Eldskydd & Laserkanon',
+    sector: { en: 'Holiday Straw-Goat Defense Grid', sv: 'Halmbocksförsvar & Värmekameror' },
+    zone: 'SE2',
+    demandMW: 290,
+    feeMdr: 2.0,
+    approvalAccept: 4,
+    approvalReject: -2,
+    pitch: {
+      en: 'High-energy anti-arson laser dome around the Gävle Christmas Goat so it survives past December 15th.',
+      sv: 'Högenergilaser kupol runt Gävlebocken för att förhindra både pyromaner och hungriga kajor före julafton.',
+    },
+    irony: {
+      en: 'Ironically draws so much current that the transformer itself might catch fire.',
+      sv: 'Drar ironiskt nog så mycket ström att transformatorn bredvid bocken riskerar att självantända.',
+    },
+  },
 ];
 
 export const INITIAL_PROJECTS: GridProject[] = [
@@ -800,6 +843,46 @@ export const INITIAL_PROJECTS: GridProject[] = [
     irony: {
       en: 'Previously required two PhDs in theoretical astrophysics just to boil an egg after 17:00.',
       sv: 'Krävde tidigare doktorsexamen i astrofysik bara för att våga koka ägg efter kl 17:00.',
+    },
+  },
+  {
+    id: 'arne-weise-tv-ai',
+    title: {
+      en: '"Arne Weise-AI": SVT Schedule & Halftime Load Predictor',
+      sv: '"Arne Weise-AI": SVT Tablå- & Halvtidsprediktor',
+    },
+    category: 'flex',
+    costMdr: 6.5,
+    durationTicks: 8,
+    progressTicks: 0,
+    status: 'available',
+    description: {
+      en: 'Pre-stages district heating & water pumps before Kalle Anka, Mello & Football halftimes — cuts national event surges by 40%!',
+      sv: 'Förstyr fjärrvärme och vattenverk inför Kalle Anka, Mello, Sportlov & fotbollshalvtid — kapar alla folkrörelsetoppar med 40%!',
+    },
+    irony: {
+      en: 'Trained on 60 years of Christmas Eve candle-lighting footage and Carola key-changes.',
+      sv: 'Tränad på 60 år av julaftonsljus, Carola-tonartshöjningar och straffläggningar mot Danmark.',
+    },
+  },
+  {
+    id: 'glykol-helikopter-avisning',
+    title: {
+      en: 'Helicopter Hot-Glycol Wind Turbine De-Icing Squad',
+      sv: 'Helikopterburen Glykol-Avisning för Vindkraftsblad',
+    },
+    category: 'wind',
+    costMdr: 7.0,
+    durationTicks: 9,
+    progressTicks: 0,
+    status: 'available',
+    description: {
+      en: 'Eliminates -42% blade-icing wind losses and -15% Cut-2 wet-snow deratings during freezing rain!',
+      sv: 'Eliminerar -42% nedisningstapp på vindkraften och -15% blötsnö-strypning på Snitt 2 vid underkylt regn!',
+    },
+    irony: {
+      en: 'Previously, turbine blade heaters drew more electricity from the grid than the frozen turbines produced.',
+      sv: 'Tidigare drog vindkraftverkens egna avisningsvärmare mer el från nätet än vad de nedisade verken producerade.',
     },
   },
 ];
@@ -1429,7 +1512,397 @@ export const SCRIPTED_DILEMMAS: Record<string, CrisisDilemma> = {
       },
     ],
   },
+
+  gavlebocken_400kv_fire: {
+    id: 'gavlebocken_400kv_fire',
+    sender: {
+      en: 'DECEMBER 23 ALARM · Gävle Trunk Substation (Snitt 2)',
+      sv: 'LILLEJULAFTON-LARM · Gävle Stamnätsstation (Snitt 2)',
+    },
+    title: {
+      en: 'The Gävle Christmas Goat Is Burning Under the 400 kV Trunk Line!',
+      sv: 'Gävlebocken brinner — gnistor ryker rakt upp mot 400 kV-ledningen!',
+    },
+    body: {
+      en: 'Tradition strikes on December 23rd! Flaming straw embers from the giant Gävle Christmas Goat are drifting toward the main North–South 400 kV corridor (Cut 2) right as Christmas ham pre-heating peaks!',
+      sv: 'Jultraditionen slog precis till i Gävle! Brinnande halmtussar från bocken svävar mot en 400 kV-passage på Snitt 2 exakt när hela Sverige förvärmer julskinkan!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Charter Water-Bomber Helicopter & Keep Cut 2 at 100% (-2.8 Mdr)',
+          sv: 'Hyra in vattenbombande helikopter och håll Snitt 2 på 100% (-2,8 Mdr)',
+        },
+        tooltip: {
+          en: '-2.8 Mdr SEK, saves Cut 2 capacity & +7% Christmas Spirit Approval!',
+          sv: '-2,8 Mdr kr, räddar både Snitt 2 och bockens vänstra bakben (+7% Tålamod)!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 2.8).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 7),
+          logHeadline: {
+            outlet: 'ARBETARBLADET',
+            severity: 'good',
+            text: {
+              en: 'CHRISTMAS MIRACLE IN GÄVLE: SVK helicopter douses flaming straw goat — left hind leg & 400 kV trunk line saved!',
+              sv: 'JULMIRAKLET I GÄVLE: SVK-helikopter släckte Gävlebocken i sista sekund — vänster bakben och stamnätet räddade!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Temporarily Derate Cut 2 While Firefighters Toast Marshmallows',
+          sv: 'Sänk flödet i Snitt 2 medan brandkåren grillar korv vid glöden',
+        },
+        tooltip: {
+          en: 'Free, but Cut 2 & Cut 4 derated -25% for 8 ticks right before Christmas Eve!',
+          sv: 'Gratis, men Snitt 2 stryps 25% i 8 tick mitt i julstöket!',
+        },
+        effect: (s) => ({
+          substationRodentTicks: 8,
+          logHeadline: {
+            outlet: 'AFTONBLADET JUL',
+            severity: 'warn',
+            text: {
+              en: 'ASHES & KILOWATTS: Gävle Goat burns to the ground — smoke trips Cut-2 sensor and spikes southern Christmas Eve prices!',
+              sv: 'BOCKEN BRANN: Röken från Gävlebocken tvingade SVK strypa Snitt 2 — skånska julskinkan dubbelt så dyr!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  sportlov_malung_ev_queue: {
+    id: 'sportlov_malung_ev_queue',
+    sender: {
+      en: 'SPORTLOV TRAFFIC CRISIS · Västerdalarna / Road 66 (Malung)',
+      sv: 'SPORTLOVSKRISEN · Riksväg 66 i Malung (Väg mot Sälen)',
+    },
+    title: {
+      en: '4,200 Stockholm Electric SUVs Stuck in a 9-Hour Blizzard Charger Queue!',
+      sv: '4 200 el-SUV:ar med takbox fast i 9 timmars laddkö i snöstorm i Malung!',
+    },
+    body: {
+      en: 'It\'s Week 9 Sportlov! Every family from Bromma left at 06:00 in -19°C and arrived at the Malung fast-chargers simultaneously with 3% battery left. Toddlers are rationing frozen cinnamon buns while local grid fuses glow cherry-red!',
+      sv: 'Sportlovsvecka 9! Halva Stockholm körde mot Sälen samtidigt i -19°C och rullade in i Malung med 3% batteri kvar. Barnen äter djupfrysta kanelbullar i baksätet och lokalnätets säkringar glöder!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Air-Drop Mobile Battery Containers & Free Hot Blueberry Soup (-3.5 Mdr)',
+          sv: 'Flyg in mobila battericontainrar & varm blåbärssoppa (-3,5 Mdr kr)',
+        },
+        tooltip: {
+          en: '-3.5 Mdr SEK, +10% Public Approval, avoids chaotic SE2/SE3 load spike!',
+          sv: '-3,5 Mdr kr, +10% Folkets Tålamod och jämnar ut laddtoppen!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 3.5).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 10),
+          logHeadline: {
+            outlet: 'MORA TIDNING',
+            severity: 'good',
+            text: {
+              en: 'MALUNG RESCUE: SVK deploys mobile battery banks & warm kanelbullar — Bromma families reach Sälen before Afterski closes!',
+              sv: 'RÄDDNINGEN I MALUNG: SVK satte in mobila batterilager — sportlovsfirarna hann fram till afterskin i Lindvallen!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Roll Out Portable Diesel Generators Behind the Gas Station (-1.0 Mdr)',
+          sv: 'Ställ dit rykande dieselaggregat bakom macken (-1,0 Mdr kr)',
+        },
+        tooltip: {
+          en: 'Cheap (-1.0 Mdr), cars get charged on diesel, -4% Approval when TikTok videos go viral!',
+          sv: 'Billigt (-1,0 Mdr), elbilarna laddas med diesel — men klippet blir viralt på TikTok (-4% Tålamod)!',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 1.0).toFixed(2))),
+          publicApproval: Math.max(0, s.publicApproval - 4),
+          logHeadline: {
+            outlet: 'EXPRESSEN MOTOR',
+            severity: 'warn',
+            text: {
+              en: 'VIRAL SPORTLOV CLIP: 850,000-SEK electric SUVs charged by roaring 1978 military diesel generators in Malung snowstorm.',
+              sv: 'VIRALA KLIPPET I MALUNG: Miljon-elbilar laddades med rökiga militär-dieslar från 1978 mitt i sportlovskaoset!',
+            },
+          },
+        }),
+      },
+    ],
+  },
+
+  mello_carola_wind_machine: {
+    id: 'mello_carola_wind_machine',
+    sender: {
+      en: 'LIVE BROADCAST EMERGENCY · Melodifestivalen Final, Strawberry Arena (SE3)',
+      sv: 'DIREKTSÄNDNINGSLARM · Melodifestivalens Final, Solna (SE3)',
+    },
+    title: {
+      en: 'The Giant Carola Wind-Machine & Pyro Rig Shorted at Full Key-Change!',
+      sv: 'Carola-fläkten och pyrotekniken i Mello-finalen har låst sig på MAXEFFEK!',
+    },
+    body: {
+      en: '3.9 million viewers are watching the Melodifestivalen Final! Right during the dramatic key-change, a glitter cannon fused the arena\'s industrial wind-tunnel fans, laser array, and 4 million living-room popcorn makers into a +750 MW SE3 spike!',
+      sv: '3,9 miljoner tittar på Mello-finalen! Mitt i sista tonartshöjningen kortslöt ett glitterregn arenans jättelika Carola-fläktar och hela Sveriges mikropopcorn i en akut effektspik i SE3!',
+    },
+    choices: [
+      {
+        label: {
+          en: 'Buy Instant mFRR & Statnett Hydro So the Key-Change Continues (-3.2 Mdr)',
+          sv: 'Köp akut mFRR & norsk vattenkraft så tonartshöjningen räddas (-3,2 Mdr)',
+        },
+        tooltip: {
+          en: '-3.2 Mdr SEK, +12% Public Approval ("Best Mello final ever!")',
+          sv: '-3,2 Mdr kr, +12% Folkets Tålamod ("Bästa tonartshöjningen sedan Fångad av en stormvind!")',
+        },
+        effect: (s) => ({
+          bottleneckMdr: Math.max(0, Number((s.bottleneckMdr - 3.2).toFixed(2))),
+          publicApproval: Math.min(100, s.publicApproval + 12),
+          logHeadline: {
+            outlet: 'AFTONBLADET SCHLAGER',
+            severity: 'good',
+            text: {
+              en: 'TWELVE POINTS TO SUNDBYBERG: Grid operators keep 50.00 Hz rock-steady through record-breaking glitter & wind-machine finale!',
+              sv: 'TOLV POÄNG TILL SUNDBYBERG: Kontrollrummet höll 50,00 Hz genom tidernas kraftigaste Carola-fläkt och tonartshöjning!',
+            },
+          },
+        }),
+      },
+      {
+        label: {
+          en: 'Pull the Breaker on Strawberry Arena Before the Winner Is Read Out!',
+          sv: 'Bryt strömmen till Strawberry Arena precis före vinnaren ropas upp!',
+        },
+        tooltip: {
+          en: 'Saves SE3 megawatts instantly, but -18% Public Approval from nationwide schlager fury!',
+          sv: 'Räddar megawatten direkt, men -18% Folkets Tålamod när hela schlager-Sverige ser svart ruta!',
+        },
+        effect: (s) => ({
+          publicApproval: Math.max(0, s.publicApproval - 18),
+          logHeadline: {
+            outlet: 'EXPRESSEN NÖJE',
+            severity: 'crisis',
+            text: {
+              en: 'DARKNESS IN SOLNA: SVK cuts power to Melodifestivalen 3 seconds before winner announcement — angry viewers jam 112!',
+              sv: 'SVART RUTA I MELLO-FINALEN: SVK drog ur sladden till Solna tre sekunder före vinnaren — hela nationen i chock!',
+            },
+          },
+        }),
+      },
+    ],
+  },
 };
+
+export const NATIONAL_EVENTS: Record<NationalEventId, NationalEventDef> = {
+  fredagsmys_tacos: {
+    id: 'fredagsmys_tacos',
+    emoji: '🌮',
+    category: 'culture_tv',
+    title: {
+      en: 'Friday 17:45 — Nationwide Taco-Frying & EV Plug-In!',
+      sv: 'Fredagsmys kl. 17:45 — Synkron Tacos-stekning & Elbilsladdning!',
+    },
+    tagline: {
+      en: '2.1 million induction stoves browning minced beef while commuters plug in EVs (+1,450 MW).',
+      sv: '2,1 miljoner stekpannor fräser tacofärs samtidigt som alla kopplar in elbilen vid uppfarten (+1 450 MW).',
+    },
+    zonalDemandAddMW: { SE1: 80, SE2: 140, SE3: 880, SE4: 350 },
+  },
+  freezing_rain_icing: {
+    id: 'freezing_rain_icing',
+    emoji: '🧊',
+    category: 'extreme_weather',
+    title: {
+      en: 'Freezing Rain & Turbine Blade Icing ("Snökanonen")',
+      sv: 'Underkylt Regn & Nedisade Vindkraftsblad!',
+    },
+    tagline: {
+      en: 'Ice coats rotor blades (-42% wind output) & wet snow weighs down Cut-2 lines (-15% limit)!',
+      sv: 'Is tynger ner rotorbladen (-42% vindkraft) och blötsnö stryper Snitt 2 med -15%!',
+    },
+    zonalDemandAddMW: { SE1: 90, SE2: 160, SE3: 320, SE4: 180 },
+    windOverrideMult: 0.58,
+    snitt2DerateMult: 0.85,
+  },
+  lucia_saffron_buns: {
+    id: 'lucia_saffron_buns',
+    emoji: '🕯️',
+    category: 'christmas',
+    title: {
+      en: 'Dec 13, 07:00 — Lucia Dawn & 3 Million Saffron-Bun Ovens!',
+      sv: '13 Dec kl. 07:00 — Luciamorgon & Lussebulls-ugnarna!',
+    },
+    tagline: {
+      en: 'Pitch-black morning: every oven, glögg kettle & electric candle arch turns on at once (+1,400 MW).',
+      sv: 'Becksvart morgon: 3 miljoner lussebullsugnar, glögggrytor och elljusstakar tänds samtidigt (+1 400 MW).',
+    },
+    zonalDemandAddMW: { SE1: 110, SE2: 170, SE3: 780, SE4: 340 },
+  },
+  kalle_anka_lull: {
+    id: 'kalle_anka_lull',
+    emoji: '📺',
+    category: 'christmas',
+    title: {
+      en: 'Dec 24, 15:00 — Kalle Anka TV Hush (Calm Before the Ham!)',
+      sv: 'Julafton kl. 15:00 — Kalle Anka-stiltjen (Lugnet före julbordet!)',
+    },
+    tagline: {
+      en: 'Entire nation sits still on the sofa watching Ferdinand (-750 MW dip — brace for 16:00!).',
+      sv: 'Hela Sverige sitter blickstilla i soffan till Ferdinand (-750 MW — men gör redo reserverna inför kl 16:00!).',
+    },
+    zonalDemandAddMW: { SE1: -60, SE2: -90, SE3: -420, SE4: -180 },
+  },
+  christmas_ham_surge: {
+    id: 'christmas_ham_surge',
+    emoji: '🍖',
+    category: 'christmas',
+    title: {
+      en: 'Dec 24, 16:00 — POST-KALLE ANKA CHRISTMAS FEAST SURGE!',
+      sv: 'Julafton kl. 16:00 — JULBORDSSMÄLLEN DIREKT EFTER KALLE ANKA!',
+    },
+    tagline: {
+      en: 'Kalle Anka ends! 4 million ovens (Jansson & ham), saunas & coffee makers slam ON (+2,550 MW)!',
+      sv: 'Kalle Anka är slut! 4 miljoner ugnar (Jansson & julskinka), bastur och kaffebryggare slås på exakt samtidigt (+2 550 MW)!',
+    },
+    zonalDemandAddMW: { SE1: 180, SE2: 290, SE3: 1460, SE4: 620 },
+  },
+  boxing_day_hurricane: {
+    id: 'boxing_day_hurricane',
+    emoji: '🌪️',
+    category: 'extreme_weather',
+    title: {
+      en: 'Dec 26 — Boxing Day Hurricane ("Annandagsstormen")!',
+      sv: '26 Dec — Annandagsstormen (Orkanvindar & Fallna Träd)!',
+    },
+    tagline: {
+      en: 'Wind output surges +35% while rural tree-falls cut load (-850 MW) → Watch >50.40 Hz OVER-FREQUENCY!',
+      sv: 'Vindkraften maxar (+35%) samtidigt som träd fäller lokalnät (-850 MW last) → SE UPP FÖR ÖVERFREKVENS (>50,40 Hz)!',
+    },
+    zonalDemandAddMW: { SE1: -80, SE2: -220, SE3: -350, SE4: -200 },
+    windOverrideMult: 1.38,
+  },
+  new_year_hot_tubs: {
+    id: 'new_year_hot_tubs',
+    emoji: '🎆',
+    category: 'christmas',
+    title: {
+      en: 'Dec 31 — New Year\'s Eve Lobster Gratins & Outdoor Hot Tubs!',
+      sv: 'Nyårsafton — Hummergratänger, Terrassvärmare & Spabad!',
+    },
+    tagline: {
+      en: '140,000 outdoor jacuzzis bubbling at 40°C in freezing weather right before midnight (+1,550 MW).',
+      sv: '140 000 utomhus-spabad bubblar i 40°C mitt i smällkalla nyårsnatten (+1 550 MW).',
+    },
+    zonalDemandAddMW: { SE1: 100, SE2: 180, SE3: 890, SE4: 380 },
+  },
+  nikkaluokta_arctic_freeze: {
+    id: 'nikkaluokta_arctic_freeze',
+    emoji: '🥶',
+    category: 'extreme_weather',
+    title: {
+      en: 'Arctic Record Freeze (-41.6°C in Nikkaluokta — Elpatron-Chock!)',
+      sv: 'Arktisk Köldchock (-41,6°C i Nikkaluokta — Elpatronerna slår till!)',
+    },
+    tagline: {
+      en: 'Heat pumps max out and resistive backup coils (elpatroner) click on across all four zones (+2,450 MW)!',
+      sv: 'Luftvärmepumparna storknar och alla elpatroner i landet kopplar in samtidigt (+2 450 MW)!',
+    },
+    zonalDemandAddMW: { SE1: 280, SE2: 420, SE3: 1180, SE4: 570 },
+  },
+  soccer_halftime_kettle: {
+    id: 'soccer_halftime_kettle',
+    emoji: '⚽',
+    category: 'culture_tv',
+    title: {
+      en: 'WORLD CUP QUALIFIER: Sweden–Denmark Halftime Kettle & Flush Pickup!',
+      sv: 'VM-KVALRYSARE: Sverige–Danmark Halvtidspaus (Vattenkokar- & Spolchock)!',
+    },
+    tagline: {
+      en: 'Halftime whistle! 2.5M simultaneous toilet flushes (water-works pumps!), kettles & microwaves (+2,050 MW)!',
+      sv: 'Halvtidsvisslan går! 2,5 miljoner synkrona toalettspolningar (vattenverken maxar!), vattenkokare och mikrovågsugnar (+2 050 MW)!',
+    },
+    zonalDemandAddMW: { SE1: 110, SE2: 180, SE3: 1180, SE4: 580 },
+  },
+  sportlov_ev_migration: {
+    id: 'sportlov_ev_migration',
+    emoji: '🎿',
+    category: 'sportlov',
+    title: {
+      en: 'Week 8–9 SPORTLOV — 280,000 Roof-Box EVs Migrate to Åre & Sälen!',
+      sv: 'SPORTLOVET (v. 8–9) — Elbilskaravanen, Pjäxtorkar & Fjällbastur!',
+    },
+    tagline: {
+      en: 'Stockholm empties northward! Massive fast-charging, mountain saunas & snow cannons surge in SE2 (+1,450 MW in SE2)!',
+      sv: 'Stockholm flyttar till fjällen! Snabbladdare längs E45, 95 000 pjäxtorkar och fjällbastur pressar upp lasten i SE2 (+1 450 MW i SE2)!',
+    },
+    zonalDemandAddMW: { SE1: 240, SE2: 1450, SE3: -180, SE4: 120 },
+  },
+  melodifestivalen_final: {
+    id: 'melodifestivalen_final',
+    emoji: '🎤',
+    category: 'culture_tv',
+    title: {
+      en: 'Saturday 20:00 — MELODIFESTIVALEN FINAL (Carola Wind-Machine Peak!)',
+      sv: 'Lördag kl. 20:00 — MELODIFESTIVALENS FINAL (Carola-fläktar & Popcorn)!',
+    },
+    tagline: {
+      en: 'Strawberry Arena lasers, key-change wind tunnels & 3.9M living-room popcorn bowls (+1,650 MW)!',
+      sv: 'Pyroteknik, gigantiska Carola-fläktar i Solna och 3,9 miljoner skålar mikropopcorn (+1 650 MW)!',
+    },
+    zonalDemandAddMW: { SE1: 90, SE2: 150, SE3: 1020, SE4: 390 },
+  },
+  vasaloppet_blueberry: {
+    id: 'vasaloppet_blueberry',
+    emoji: '🏃',
+    category: 'sportlov',
+    title: {
+      en: 'Sunday 07:30 — VASALOPPET Dawn (15,800 Waxing Irons & Blueberry Soup!)',
+      sv: 'Söndag kl. 07:30 — VASALOPPSMORGON (Vallajärn & Blåbärssoppa)!',
+    },
+    tagline: {
+      en: 'Sälen–Mora waxing irons (1,200 W each) + 3 million breakfast stoves boiling blueberry soup (+1,150 MW).',
+      sv: '15 800 vallajärn i Dalarna och tre miljoner kastruller kokande blåbärssoppa framför TV:n (+1 150 MW).',
+    },
+    zonalDemandAddMW: { SE1: 90, SE2: 410, SE3: 480, SE4: 170 },
+  },
+  spring_solar_shock: {
+    id: 'spring_solar_shock',
+    emoji: '☀️',
+    category: 'extreme_weather',
+    title: {
+      en: 'Crisp Spring-Winter Noon — Uncontrolled Villa Solar Dump!',
+      sv: 'Vårvinter-Solchock kl. 12:15 — 250 000 Soltak Vräker Ut El!',
+    },
+    tagline: {
+      en: 'Snow reflection + bright sun blasts +2,100 MW rooftop solar into SE3/SE4 — watch over-frequency & minus prices!',
+      sv: 'Snöreflektion och klarblå himmel trycker in +2 100 MW villasol i SE3/SE4 — minuspriser och stigande frekvens!',
+    },
+    zonalDemandAddMW: { SE1: 0, SE2: 0, SE3: -150, SE4: -100 },
+    solarBonusMW: { SE1: 60, SE2: 140, SE3: 1150, SE4: 750 },
+  },
+};
+
+// Ordered Winter Campaign Schedule (Ticks 0 .. 205) so holidays & national events hit in authentic seasonal order!
+export const CAMPAIGN_EVENT_TIMELINE: ScheduledNationalEvent[] = [
+  { startTick: 10, durationTicks: 6, eventId: 'fredagsmys_tacos' },
+  { startTick: 32, durationTicks: 7, eventId: 'soccer_halftime_kettle' },
+  { startTick: 52, durationTicks: 8, eventId: 'freezing_rain_icing' },
+  { startTick: 82, durationTicks: 6, eventId: 'lucia_saffron_buns' },
+  { startTick: 92, durationTicks: 4, eventId: 'kalle_anka_lull' },
+  { startTick: 96, durationTicks: 8, eventId: 'christmas_ham_surge' },
+  { startTick: 106, durationTicks: 7, eventId: 'boxing_day_hurricane' },
+  { startTick: 115, durationTicks: 5, eventId: 'new_year_hot_tubs' },
+  { startTick: 134, durationTicks: 9, eventId: 'nikkaluokta_arctic_freeze' },
+  { startTick: 156, durationTicks: 9, eventId: 'sportlov_ev_migration' },
+  { startTick: 176, durationTicks: 7, eventId: 'melodifestivalen_final' },
+  { startTick: 188, durationTicks: 6, eventId: 'vasaloppet_blueberry' },
+  { startTick: 197, durationTicks: 6, eventId: 'spring_solar_shock' },
+];
 
 export const AMBIENT_FUNNY_HEADLINES: Array<{
   outlet: string;

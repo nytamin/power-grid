@@ -1,5 +1,6 @@
 import {
   AMBIENT_FUNNY_HEADLINES,
+  CAMPAIGN_EVENT_TIMELINE,
   CHAPTERS,
   createInitialCorridors,
   createInitialNeighbors,
@@ -8,6 +9,7 @@ import {
   createInitialZones,
   INITIAL_APPLICANTS,
   INITIAL_PROJECTS,
+  NATIONAL_EVENTS,
   SCRIPTED_DILEMMAS,
   WEATHER_PROFILES,
 } from '../data/gameData';
@@ -15,6 +17,7 @@ import {
   Bilingual,
   FrequencyCulprit,
   GameState,
+  NationalEventId,
   NeighborTSOId,
   NewsItem,
   ReserveState,
@@ -142,10 +145,23 @@ function buildCulpritDiagnosis(
 
   const z = state.zones[culpritZone];
   const anyReactorDown = Object.values(state.reactors).some((r) => !r.online || r.faultTicks > 0);
+  const activeEv = state.activeNationalEvent
+    ? NATIONAL_EVENTS[state.activeNationalEvent.id]
+    : null;
   let explanation: Bilingual;
 
   if (pullingDown) {
-    if (culpritZone === 'SE3' && anyReactorDown) {
+    if (activeEv && activeEv.zonalDemandAddMW[culpritZone] >= 350) {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): ${activeEv.emoji} ${activeEv.title.en} surging demand in ${culpritZone} — pulling frequency DOWN!`,
+        sv: `${culpritZone} (${extremeVal} MW): ${activeEv.emoji} ${activeEv.title.sv} pressar upp lasten i ${culpritZone} och drar NER frekvensen!`,
+      };
+    } else if (activeEv && activeEv.id === 'freezing_rain_icing') {
+      explanation = {
+        en: `${culpritZone} (${extremeVal} MW): 🧊 Iced-over wind turbine blades in ${culpritZone} cutting generation — pulling frequency DOWN!`,
+        sv: `${culpritZone} (${extremeVal} MW): 🧊 Nedisade vindkraftsblad i ${culpritZone} sänker produktionen och drar NER frekvensen!`,
+      };
+    } else if (culpritZone === 'SE3' && anyReactorDown) {
       explanation = {
         en: `${culpritZone} (${extremeVal} MW): Nuclear reactor outage + central demand deficit is pulling frequency DOWN! Call mFRR Up in SE3 or Nordic Mothandel.`,
         sv: `${culpritZone} (${extremeVal} MW): Kärnkraftsbortfall & hög förbrukning i Mellansverige drar NER frekvensen! Ropa av mFRR Upp i SE3 eller kör Mothandel.`,
@@ -173,7 +189,21 @@ function buildCulpritDiagnosis(
     }
   } else {
     // Pushing frequency UP (> 50.00 Hz)
-    if (state.weatherId === 'atlantic_storm' || z.genWindMW > z.windMaxMW * 0.72) {
+    if (activeEv && activeEv.id === 'spring_solar_shock' && z.genSolarMW > 300) {
+      explanation = {
+        en: `${culpritZone} (+${extremeVal} MW): ☀️ Uncontrolled villa solar roofs in ${culpritZone} dumping power — pushing frequency UP!`,
+        sv: `${culpritZone} (+${extremeVal} MW): ☀️ 250 000 solcellstak i ${culpritZone} vräker ut solel och trycker UPP frekvensen!`,
+      };
+    } else if (activeEv && activeEv.id === 'kalle_anka_lull') {
+      explanation = {
+        en: `${culpritZone} (+${extremeVal} MW): 📺 Everyone in ${culpritZone} stopped cooking to watch Kalle Anka — temporary surplus pushing Hz UP!`,
+        sv: `${culpritZone} (+${extremeVal} MW): 📺 Alla i ${culpritZone} sitter i soffan till Kalle Anka — tillfälligt överskott trycker UPP Hz!`,
+      };
+    } else if (
+      state.weatherId === 'atlantic_storm' ||
+      activeEv?.id === 'boxing_day_hurricane' ||
+      z.genWindMW > z.windMaxMW * 0.72
+    ) {
       explanation = {
         en: `${culpritZone} (+${extremeVal} MW): Gale-force wind power surge in ${culpritZone} pushing frequency UP! Curtail wind, lower hydro, or call mFRR Down.`,
         sv: `${culpritZone} (+${extremeVal} MW): Vindkraftsstorm i ${culpritZone} trycker UPP frekvensen över 50 Hz! Spilla vind, sänk vattenkraft eller ropa av mFRR Ned.`,
@@ -278,6 +308,11 @@ export function createInitialGameState(): GameState {
     oilBurnedLiters: 0,
 
     weatherId: 'normal_autumn',
+    activeNationalEvent: null,
+    upcomingNationalEvent: {
+      id: CAMPAIGN_EVENT_TIMELINE[0].eventId,
+      startsInTicks: CAMPAIGN_EVENT_TIMELINE[0].startTick,
+    },
     nonIntuitiveTicks: 0,
     reactors: createInitialReactors(),
     zones: createInitialZones(),
@@ -343,6 +378,14 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     state.projects.find((p) => p.id === 'sydvastlanken-570-skarvar')?.status === 'completed';
   const billQuantumBuilt =
     state.projects.find((p) => p.id === 'elnat-faktura-kvantdator')?.status === 'completed';
+  const arneWeiseAiBuilt =
+    state.projects.find((p) => p.id === 'arne-weise-tv-ai')?.status === 'completed';
+  const deIcingHeliBuilt =
+    state.projects.find((p) => p.id === 'glykol-helikopter-avisning')?.status === 'completed';
+
+  const activeEv = state.activeNationalEvent
+    ? NATIONAL_EVENTS[state.activeNationalEvent.id]
+    : null;
 
   const reservoirPenalty =
     state.hydroReservoirPct <= 2 ? 0.15 : state.hydroReservoirPct < 12 ? 0.65 : 1.0;
@@ -442,9 +485,16 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     }
   });
 
-  // 3. Zonal Generation & Consumption
+  // 3. Zonal Generation & Consumption (including National Events, Christmas, Sportlov, Mello, Soccer & Icing!)
   const zones = { ...state.zones };
   const zoneOrder: ZoneId[] = ['SE1', 'SE2', 'SE3', 'SE4'];
+
+  const evWindMult =
+    activeEv?.windOverrideMult !== undefined
+      ? activeEv.windOverrideMult < 1 && deIcingHeliBuilt
+        ? 1.0
+        : activeEv.windOverrideMult
+      : 1.0;
 
   for (const zId of zoneOrder) {
     const z = { ...zones[zId] };
@@ -453,13 +503,27 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     const effectiveWindMax = z.windMaxMW + (zId === 'SE4' && offshoreWindBuilt ? 1800 : 0);
 
     z.genHydroMW = Math.round(z.hydroMaxMW * hydroPct * reservoirPenalty);
-    z.genWindMW = Math.round(effectiveWindMax * weather.windFactor[zId] * curtailMult);
+    z.genWindMW = Math.round(
+      effectiveWindMax * Math.min(1.0, weather.windFactor[zId] * evWindMult) * curtailMult
+    );
     z.genNuclearMW = zId === 'SE3' ? se3Nuclear : zId === 'SE4' && smrBuilt ? 300 : 0;
     z.genThermalMW = zId === 'SE4' && state.karlshamnActive ? 660 : 0;
+    z.genSolarMW = activeEv?.solarBonusMW ? activeEv.solarBonusMW[zId] : 0;
     z.externalNetMW = zonalExternalMW[zId];
 
+    let evDemandDelta = activeEv ? activeEv.zonalDemandAddMW[zId] : 0;
+    if (
+      evDemandDelta > 0 &&
+      arneWeiseAiBuilt &&
+      activeEv &&
+      activeEv.category !== 'extreme_weather'
+    ) {
+      // Arne Weise-AI pre-heats district heating & water pumps to shave 40% off cultural/holiday TV pickups!
+      evDemandDelta = Math.round(evDemandDelta * 0.6);
+    }
+
     const rawBase = z.baseDemandMW * weather.demandMultiplier * residentialTariffMult;
-    const totalBeforeBrownout = rawBase + z.addedIndustrialMW;
+    const totalBeforeBrownout = Math.max(600, rawBase + z.addedIndustrialMW + evDemandDelta);
     z.demandMW = Math.round(z.brownout ? totalBeforeBrownout * 0.66 : totalBeforeBrownout);
 
     zones[zId] = z;
@@ -490,6 +554,8 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   // 5. Internal Swedish Trunk Corridors (Snitt 1, Snitt 2, Snitt 4)
   const flowBoost = state.flowBasedActive ? 1.15 : 1.0;
   const rodentPenalty = state.substationRodentTicks > 0 ? 0.75 : 1.0;
+  const snowSnitt2Mult =
+    activeEv?.snitt2DerateMult && !deIcingHeliBuilt ? activeEv.snitt2DerateMult : 1.0;
   const corridors = { ...state.corridors };
 
   corridors.SNITT1 = {
@@ -499,7 +565,10 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   corridors.SNITT2 = {
     ...corridors.SNITT2,
     currentLimitMW: Math.round(
-      (corridors.SNITT2.baseLimitMW + (nordSydBuilt ? 1600 : 0)) * flowBoost * rodentPenalty
+      (corridors.SNITT2.baseLimitMW + (nordSydBuilt ? 1600 : 0)) *
+        flowBoost *
+        rodentPenalty *
+        snowSnitt2Mult
     ),
   };
   corridors.SNITT4 = {
@@ -511,14 +580,16 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     ),
   };
 
-  const se1LocalGen = zones.SE1.genHydroMW + zones.SE1.genWindMW + reserves.mfrrByZone.SE1;
+  const se1LocalGen =
+    zones.SE1.genHydroMW + zones.SE1.genWindMW + zones.SE1.genSolarMW + reserves.mfrrByZone.SE1;
   const se1Surplus = se1LocalGen + zones.SE1.externalNetMW - zones.SE1.demandMW;
   const flow1 = clamp(se1Surplus, -corridors.SNITT1.currentLimitMW, corridors.SNITT1.currentLimitMW);
   corridors.SNITT1.flowMW = Math.round(flow1);
   corridors.SNITT1.congested = Math.abs(flow1) >= corridors.SNITT1.currentLimitMW * 0.95;
   corridors.SNITT1.nonIntuitiveGlitch = false;
 
-  const se2LocalGen = zones.SE2.genHydroMW + zones.SE2.genWindMW + reserves.mfrrByZone.SE2;
+  const se2LocalGen =
+    zones.SE2.genHydroMW + zones.SE2.genWindMW + zones.SE2.genSolarMW + reserves.mfrrByZone.SE2;
   const se2Available = se2LocalGen + zones.SE2.externalNetMW + flow1 - zones.SE2.demandMW;
   const flow2 = clamp(se2Available, -corridors.SNITT2.currentLimitMW, corridors.SNITT2.currentLimitMW);
   corridors.SNITT2.flowMW = Math.round(flow2);
@@ -526,7 +597,11 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   corridors.SNITT2.nonIntuitiveGlitch = false;
 
   const se3LocalGen =
-    zones.SE3.genHydroMW + zones.SE3.genWindMW + zones.SE3.genNuclearMW + reserves.mfrrByZone.SE3;
+    zones.SE3.genHydroMW +
+    zones.SE3.genWindMW +
+    zones.SE3.genNuclearMW +
+    zones.SE3.genSolarMW +
+    reserves.mfrrByZone.SE3;
   const se3NetAfterOwn = se3LocalGen + zones.SE3.externalNetMW + flow2 - zones.SE3.demandMW;
 
   const se4LocalGen =
@@ -534,6 +609,7 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
     zones.SE4.genWindMW +
     zones.SE4.genNuclearMW +
     zones.SE4.genThermalMW +
+    zones.SE4.genSolarMW +
     reserves.mfrrByZone.SE4;
   const se4NeedFromNorth = Math.max(0, zones.SE4.demandMW - zones.SE4.externalNetMW - se4LocalGen);
 
@@ -607,15 +683,19 @@ export function recomputeInstantGridMetrics(state: GameState): GameState {
   const totalGenMW =
     zones.SE1.genHydroMW +
     zones.SE1.genWindMW +
+    zones.SE1.genSolarMW +
     zones.SE2.genHydroMW +
     zones.SE2.genWindMW +
+    zones.SE2.genSolarMW +
     zones.SE3.genHydroMW +
     zones.SE3.genWindMW +
     zones.SE3.genNuclearMW +
+    zones.SE3.genSolarMW +
     zones.SE4.genHydroMW +
     zones.SE4.genWindMW +
     zones.SE4.genNuclearMW +
-    zones.SE4.genThermalMW;
+    zones.SE4.genThermalMW +
+    zones.SE4.genSolarMW;
 
   const totalDemandMW =
     zones.SE1.demandMW + zones.SE2.demandMW + zones.SE3.demandMW + zones.SE4.demandMW;
@@ -834,6 +914,64 @@ export function stepSimulation(prev: GameState): GameState {
   }
   if (s.substationRodentTicks > 0) {
     s.substationRodentTicks -= 1;
+  }
+
+  // 2b. National Events, Holidays, TV-Pickups & Extreme Weather Calendar!
+  if (s.activeNationalEvent) {
+    const rem = s.activeNationalEvent.ticksLeft - 1;
+    s.activeNationalEvent = rem > 0 ? { ...s.activeNationalEvent, ticksLeft: rem } : null;
+  }
+
+  if (!s.endlessMode) {
+    const scheduledHit = CAMPAIGN_EVENT_TIMELINE.find((ev) => ev.startTick === s.tick);
+    if (scheduledHit) {
+      const def = NATIONAL_EVENTS[scheduledHit.eventId];
+      s.activeNationalEvent = {
+        id: scheduledHit.eventId,
+        ticksLeft: scheduledHit.durationTicks,
+      };
+      news = appendNews(
+        news,
+        s.tick,
+        def.category === 'extreme_weather' ? 'SMHI RIKSLARM' : 'SVT / RIKSKALENDERN',
+        {
+          en: `${def.emoji} ${def.title.en} — ${def.tagline.en}`,
+          sv: `${def.emoji} ${def.title.sv} — ${def.tagline.sv}`,
+        },
+        def.category === 'christmas' || def.category === 'extreme_weather' ? 'crisis' : 'warn'
+      );
+    }
+
+    const nextUpcoming = CAMPAIGN_EVENT_TIMELINE.find((ev) => ev.startTick > s.tick);
+    s.upcomingNationalEvent = nextUpcoming
+      ? { id: nextUpcoming.eventId, startsInTicks: nextUpcoming.startTick - s.tick }
+      : null;
+  } else {
+    // Endless Mode: cycle fun random Swedish holidays, sportlov, Mello, soccer & weather every 14 ticks!
+    if (s.upcomingNationalEvent) {
+      const nextIn = s.upcomingNationalEvent.startsInTicks - 1;
+      if (nextIn <= 0) {
+        const def = NATIONAL_EVENTS[s.upcomingNationalEvent.id];
+        s.activeNationalEvent = { id: def.id, ticksLeft: 7 };
+        s.upcomingNationalEvent = null;
+        news = appendNews(
+          news,
+          s.tick,
+          'SVT / SMHI LIVE',
+          {
+            en: `${def.emoji} ${def.title.en} — ${def.tagline.en}`,
+            sv: `${def.emoji} ${def.title.sv} — ${def.tagline.sv}`,
+          },
+          'warn'
+        );
+      } else {
+        s.upcomingNationalEvent = { ...s.upcomingNationalEvent, startsInTicks: nextIn };
+      }
+    } else if (!s.activeNationalEvent) {
+      const allIds = Object.keys(NATIONAL_EVENTS) as NationalEventId[];
+      const pick = allIds[Math.floor(Math.random() * allIds.length)];
+      s.upcomingNationalEvent = { id: pick, startsInTicks: 6 };
+    }
   }
 
   if (s.nonIntuitiveTicks > 0) {
@@ -1105,12 +1243,15 @@ export function stepSimulation(prev: GameState): GameState {
     { tick: 24, id: 'vole_and_foil_balloon' },
     { tick: 46, id: 'datacenter_stampede_dec' },
     { tick: 64, id: 'golden_eagle_veto' },
-    { tick: 84, id: 'fingrid_solidarity_call' },
-    { tick: 106, id: 'baltic_anchor_drag' },
+    { tick: 76, id: 'fingrid_solidarity_call' },
+    { tick: 89, id: 'gavlebocken_400kv_fire' },
+    { tick: 110, id: 'baltic_anchor_drag' },
     { tick: 128, id: 'oskarshamn_valve_january', skip: valveUpgraded },
-    { tick: 148, id: 'ei_vs_svk_mari_vite' },
-    { tick: 168, id: 'solar_villa_revolt_2027' },
-    { tick: 186, id: 'eu_bottleneck_raid' },
+    { tick: 146, id: 'ei_vs_svk_mari_vite' },
+    { tick: 159, id: 'sportlov_malung_ev_queue' },
+    { tick: 170, id: 'solar_villa_revolt_2027' },
+    { tick: 179, id: 'mello_carola_wind_machine' },
+    { tick: 192, id: 'eu_bottleneck_raid' },
   ];
 
   for (const item of schedule) {

@@ -19,10 +19,11 @@ import { sound } from './audio';
 import { DilemmaModal } from './components/DilemmaModal';
 import { DispatchPanel } from './components/DispatchPanel';
 import { FrequencyGauge } from './components/FrequencyGauge';
+import { NationalEventRadar } from './components/NationalEventRadar';
 import { ProjectsAndQueuePanel } from './components/ProjectsAndQueuePanel';
 import { ReservesPanel } from './components/ReservesPanel';
 import { SwedenMap } from './components/SwedenMap';
-import { CHAPTERS } from './data/gameData';
+import { CHAPTERS, NATIONAL_EVENTS } from './data/gameData';
 import {
   appendNews,
   createInitialGameState,
@@ -36,6 +37,7 @@ import {
   DilemmaChoice,
   GameState,
   Language,
+  NationalEventId,
   NeighborTSOId,
   ReactorId,
   SimSpeed,
@@ -652,6 +654,28 @@ export const App: React.FC = () => {
     }));
   };
 
+  const handleTriggerCustomEvent = (evId: NationalEventId) => {
+    sound.click(760);
+    applyOperatorChange((prev) => {
+      const def = NATIONAL_EVENTS[evId];
+      const news = appendNews(
+        prev.news,
+        prev.tick,
+        'SVT / SMHI BEREDSKAP',
+        {
+          en: `${def.emoji} LIVE EVENT TRIGGERED: ${def.title.en} — ${def.tagline.en}`,
+          sv: `${def.emoji} FOLKRÖRELSE / VÄDER AKTIVERAT: ${def.title.sv} — ${def.tagline.sv}`,
+        },
+        def.category === 'christmas' || def.category === 'extreme_weather' ? 'crisis' : 'warn'
+      );
+      return {
+        ...prev,
+        activeNationalEvent: { id: evId, ticksLeft: 8 },
+        news,
+      };
+    });
+  };
+
   const setSimSpeed = (sp: SimSpeed) => {
     sound.click(640);
     setState((p) => ({ ...p, speed: sp }));
@@ -927,6 +951,17 @@ export const App: React.FC = () => {
           culprit={state.culprit}
           zones={state.zones}
           onSelectZone={setSelectedZone}
+          lang={lang}
+        />
+
+        {/* LIVE NATIONAL EVENT, CHRISTMAS, SPORTLOV, MELLO, SOCCER & SEVERE WEATHER RADAR */}
+        <NationalEventRadar
+          activeEvent={state.activeNationalEvent}
+          upcomingEvent={state.upcomingNationalEvent}
+          arneWeiseAiBuilt={
+            state.projects.find((p) => p.id === 'arne-weise-tv-ai')?.status === 'completed'
+          }
+          onTriggerCustomEvent={handleTriggerCustomEvent}
           lang={lang}
         />
 

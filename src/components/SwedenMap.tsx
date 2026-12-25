@@ -408,7 +408,8 @@ export const SwedenMap: React.FC<SwedenMapProps> = ({
         <div className="md:col-span-6 flex flex-col gap-2">
           {zList.map((zId) => {
             const z = zones[zId];
-            const localGen = z.genHydroMW + z.genWindMW + z.genNuclearMW + z.genThermalMW;
+            const localGen =
+              z.genHydroMW + z.genWindMW + z.genNuclearMW + z.genThermalMW + z.genSolarMW;
             const st = getZoneFill(z.spotPriceOre, z.brownout);
             const isSelected = selectedZone === zId;
             const isCulprit = culprit.active && culprit.culpritZone === zId;

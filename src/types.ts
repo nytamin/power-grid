@@ -29,6 +29,39 @@ export type WeatherId =
   | 'dunkelflaute'
   | 'continental_crisis';
 
+export type NationalEventId =
+  | 'fredagsmys_tacos'
+  | 'freezing_rain_icing'
+  | 'lucia_saffron_buns'
+  | 'kalle_anka_lull'
+  | 'christmas_ham_surge'
+  | 'boxing_day_hurricane'
+  | 'new_year_hot_tubs'
+  | 'nikkaluokta_arctic_freeze'
+  | 'soccer_halftime_kettle'
+  | 'sportlov_ev_migration'
+  | 'melodifestivalen_final'
+  | 'vasaloppet_blueberry'
+  | 'spring_solar_shock';
+
+export interface NationalEventDef {
+  id: NationalEventId;
+  emoji: string;
+  category: 'christmas' | 'culture_tv' | 'sportlov' | 'extreme_weather';
+  title: Bilingual;
+  tagline: Bilingual;
+  zonalDemandAddMW: Record<ZoneId, number>;
+  windOverrideMult?: number;
+  snitt2DerateMult?: number;
+  solarBonusMW?: Record<ZoneId, number>;
+}
+
+export interface ScheduledNationalEvent {
+  startTick: number;
+  durationTicks: number;
+  eventId: NationalEventId;
+}
+
 export interface WeatherProfile {
   id: WeatherId;
   name: Bilingual;
@@ -59,6 +92,7 @@ export interface ZoneState {
   genWindMW: number;
   genNuclearMW: number;
   genThermalMW: number;
+  genSolarMW: number;
   demandMW: number;
   externalNetMW: number; // + importing from foreign TSO into this zone, - exporting abroad
   netTransferMW: number; // domestic North-South net transfer
@@ -268,6 +302,8 @@ export interface GameState {
 
   // Entities
   weatherId: WeatherId;
+  activeNationalEvent: { id: NationalEventId; ticksLeft: number } | null;
+  upcomingNationalEvent: { id: NationalEventId; startsInTicks: number } | null;
   nonIntuitiveTicks: number;
   reactors: Record<ReactorId, ReactorState>;
   zones: Record<ZoneId, ZoneState>;
